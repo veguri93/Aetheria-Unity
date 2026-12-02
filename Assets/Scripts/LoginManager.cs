@@ -19,6 +19,16 @@ public class LoginManager : MonoBehaviour
     public bool UseLegacyGameServerLogin => useLegacyGameServerLogin;
 
     private Button loginButton;
+    [Header("Full-screen splash art (optional overrides)")]
+    [SerializeField] private Texture2D loginArtwork;
+    [SerializeField] private Texture2D serverArtwork;
+    [SerializeField] private Texture2D characterArtwork;
+    private RawImage backdrop;
+    private AspectRatioFitter artFit;
+    private RectTransform form;
+    private Font headingFont;
+    private static readonly Color Gold = new Color(.80f, .65f, .37f);
+    private static readonly Color Ivory = new Color(.96f, .92f, .83f);
     private TMP_Text feedback;
     private CancellationTokenSource pending;
     private GameObject listPanel;
@@ -41,9 +51,115 @@ public class LoginManager : MonoBehaviour
         Instance = this;
         loginButton = GetComponentInChildren<Button>(true);
         passwordInput.contentType = TMP_InputField.ContentType.Password;
-        feedback = Label("Login status", transform, disconnectMessage ?? "", 14);
+        BuildLoginScreen();
+        feedback = Label("Login status", form, disconnectMessage ?? "", 20);
         disconnectMessage = null;
-        Place(feedback.rectTransform, 0, -103, 390, 32);
+        Place(feedback.rectTransform, 0, -180, 460, 66);
+    }
+
+    private void BuildLoginScreen()
+    {
+        var root = (RectTransform)transform;
+        Stretch(root);
+        root.SetAsLastSibling();
+        var backing = GetComponent<Image>();
+        backing.sprite = null;
+        backing.color = new Color(.04f, .055f, .065f);
+        var canvas = gameObject.AddComponent<Canvas>();
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = 30000;
+        gameObject.AddComponent<GraphicRaycaster>();
+        var art = Rect("Splash artwork", root);
+        backdrop = art.gameObject.AddComponent<RawImage>();
+        backdrop.raycastTarget = false;
+        artFit = art.gameObject.AddComponent<AspectRatioFitter>();
+        artFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        SetArtwork(loginArtwork, "Login");
+        headingFont = Font.CreateDynamicFontFromOSFont(new[] { "Georgia", "Times New Roman", "Liberation Serif", "serif" }, 70);
+        form = FramedPanel("Account", "Aetheia");
+        StyleInput(usernameInput, "Username", 78);
+        StyleInput(passwordInput, "Password", -26);
+        var login = (RectTransform)loginButton.transform;
+        login.SetParent(form, false);
+        Place(login, 0, -105, 460, 55);
+        StyleButton(loginButton, true);
+        var caption = loginButton.GetComponentInChildren<TMP_Text>();
+        caption.text = "Log In";
+        caption.fontSize = 23;
+        caption.color = Ivory;
+        passwordInput.onSubmit.AddListener(_ => Login());
+    }
+
+    private void SetArtwork(Texture2D texture, string resource)
+    {
+        backdrop.texture = texture != null ? texture : Resources.Load<Texture2D>("Prelude/" + resource);
+        backdrop.enabled = backdrop.texture != null;
+        if (backdrop.enabled) artFit.aspectRatio = (float)backdrop.texture.width / backdrop.texture.height;
+    }
+
+    private RectTransform FramedPanel(string name, string heading)
+    {
+        var panel = Rect(name, transform);
+        panel.anchorMin = panel.anchorMax = new Vector2(.055f, .5f);
+        panel.pivot = new Vector2(0, .5f);
+        panel.sizeDelta = new Vector2(560, 600);
+        panel.gameObject.AddComponent<Image>().color = new Color(.043f, .067f, .075f, .94f);
+        var border = panel.gameObject.AddComponent<Outline>();
+        border.effectColor = new Color(.65f, .50f, .28f, .88f);
+        border.effectDistance = new Vector2(1, 1);
+        var title = Rect("Heading", panel);
+        Place(title, 0, 195, 524, 88);
+        var type = title.gameObject.AddComponent<Text>();
+        type.font = headingFont != null ? headingFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        type.fontSize = heading == "Aetheia" ? 70 : 46;
+        type.alignment = TextAnchor.MiddleCenter;
+        type.color = Ivory;
+        type.text = heading;
+        type.raycastTarget = false;
+        foreach (float y in new[] { 140f, -247f })
+        {
+            var rule = Rect("Gilt rule", panel);
+            Place(rule, 0, y, 460, 1);
+            rule.gameObject.AddComponent<Image>().color = Gold;
+            var seal = Rect("Lozenge", panel);
+            Place(seal, 0, y, 8, 8);
+            seal.localRotation = Quaternion.Euler(0, 0, 45);
+            seal.gameObject.AddComponent<Image>().color = Gold;
+        }
+        return panel;
+    }
+
+    private void StyleInput(TMP_InputField field, string title, float y)
+    {
+        var rect = (RectTransform)field.transform;
+        rect.SetParent(form, false);
+        Place(rect, 0, y - 25, 460, 50);
+        var label = Label(title, form, title, 20);
+        label.color = Gold;
+        label.alignment = TextAlignmentOptions.MidlineLeft;
+        Place(label.rectTransform, 0, y + 20, 460, 32);
+        var face = field.GetComponent<Image>();
+        face.sprite = null;
+        face.color = new Color(.13f, .17f, .18f);
+        field.textComponent.fontSize = 23;
+        field.textComponent.color = Ivory;
+        if (field.placeholder is TMP_Text placeholder) placeholder.text = "";
+        field.customCaretColor = true;
+        field.caretColor = Ivory;
+    }
+
+    private static void StyleButton(Button button, bool primary)
+    {
+        var face = button.GetComponent<Image>();
+        face.sprite = null;
+        face.color = primary ? new Color(.46f, .32f, .16f) : RowColor;
+        var colors = button.colors;
+        colors.highlightedColor = colors.selectedColor = new Color(1.25f, 1.20f, 1.12f);
+        colors.disabledColor = new Color(.60f, .60f, .60f, .7f);
+        button.colors = colors;
+        var edge = button.gameObject.AddComponent<Outline>();
+        edge.effectColor = primary ? Gold : new Color(.44f, .42f, .33f);
+        edge.effectDistance = Vector2.one;
     }
 
     public async void Login()
@@ -103,13 +219,14 @@ public class LoginManager : MonoBehaviour
     private void ShowWorlds(LoginWorld[] worlds)
     {
         SetFormVisible(false);
-        var panel = SelectionPanel("Select a server", worlds.Length, 36, out var viewport, out var content);
+        SetArtwork(serverArtwork, "Worlds");
+        var panel = SelectionPanel("Select a Server", worlds.Length, 54, out var viewport, out var content);
         if (worlds.Length == 0)
             Stretch(Label("Empty list", viewport, "No servers available.", 17).rectTransform);
         for (int i = 0; i < worlds.Length; i++)
         {
             var world = worlds[i];
-            var button = SelectionRow(content, "Server " + world.Id, i, 36, out var row, out var background);
+            var button = SelectionRow(content, "Server " + world.Id, i, 54, out var row, out var background);
             button.onClick.AddListener(() =>
             {
                 if (pending != null || admittedSession != null) return;
@@ -125,24 +242,21 @@ public class LoginManager : MonoBehaviour
             Column(row, "Status", world.Status, .51f, .73f);
             Column(row, "Population", $"{world.Players}/{world.Capacity}", .73f, 1);
         }
-        enterButton = ActionButton(panel, "Enter Server", 82);
+        enterButton = ActionButton(panel, "Enter Server", 85);
         enterButton.interactable = false;
         enterButton.onClick.AddListener(EnterServer);
-        ActionButton(panel, "Back", -82).onClick.AddListener(CloseList);
+        ActionButton(panel, "Back", -153).onClick.AddListener(CloseList);
     }
 
     private RectTransform SelectionPanel(string title, int count, int rowHeight,
         out RectTransform viewport, out RectTransform content)
     {
-        var panel = Rect(title, transform);
-        Stretch(panel);
+        var panel = FramedPanel(title, title);
         listPanel = panel.gameObject;
-        panel.gameObject.AddComponent<Image>().color = new Color(.09f, .10f, .13f);
-        Place(Label("Heading", panel, title, 22).rectTransform, 0, 99, 380, 38);
 
         viewport = Rect("List", panel);
-        Place(viewport, 0, 19, 380, 112);
-        viewport.gameObject.AddComponent<Image>().color = new Color(.13f, .15f, .18f);
+        Place(viewport, 0, 6, 468, 226);
+        viewport.gameObject.AddComponent<Image>().color = new Color(.055f, .083f, .086f);
         viewport.gameObject.AddComponent<RectMask2D>();
         var scroll = viewport.gameObject.AddComponent<ScrollRect>();
         scroll.horizontal = false;
@@ -155,8 +269,8 @@ public class LoginManager : MonoBehaviour
         content.pivot = new Vector2(.5f, 1);
         content.sizeDelta = new Vector2(0, count * rowHeight);
         scroll.content = content;
-        selectionStatus = Label("Selection status", panel, "", 15);
-        Place(selectionStatus.rectTransform, 0, -60, 380, 42);
+        selectionStatus = Label("Selection status", panel, "", 19);
+        Place(selectionStatus.rectTransform, 0, -145, 464, 68);
         return panel;
     }
 
@@ -179,12 +293,13 @@ public class LoginManager : MonoBehaviour
     private Button ActionButton(RectTransform parent, string caption, float x)
     {
         var rect = Rect(caption, parent);
-        Place(rect, x, -99, 150, 32);
+        Place(rect, x, -209, x > 0 ? 290 : 154, 52);
         var image = rect.gameObject.AddComponent<Image>();
         image.color = RowColor;
         var button = rect.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
-        Stretch(Label("Caption", rect, caption, 17).rectTransform);
+        StyleButton(button, x > 0);
+        Stretch(Label("Caption", rect, caption, 22).rectTransform);
         return button;
     }
 
@@ -352,13 +467,14 @@ public class LoginManager : MonoBehaviour
         listPanel.SetActive(false);
         Destroy(listPanel);
         selectedRow = null;
-        var panel = SelectionPanel("Select a character", characters.Length, 52, out var viewport, out var content);
+        SetArtwork(characterArtwork, "Characters");
+        var panel = SelectionPanel("Select a Character", characters.Length, 72, out var viewport, out var content);
         if (characters.Length == 0)
             Stretch(Label("Empty list", viewport, "This account has no characters.", 17).rectTransform);
         for (int i = 0; i < characters.Length; i++)
         {
             var character = characters[i];
-            var button = SelectionRow(content, character.Name, i, 52, out var row, out var background);
+            var button = SelectionRow(content, character.Name, i, 72, out var row, out var background);
             Column(row, "Name and level", character.Name + "\nLevel " + character.Level, 0, .52f);
             Column(row, "Character details", character.Race + " " + character.Gender + "\nClass " + character.ClassId, .52f, 1);
             button.onClick.AddListener(() =>
@@ -369,10 +485,10 @@ public class LoginManager : MonoBehaviour
                 background.color = new Color(.43f, .33f, .16f);
                 highlightedCharacter = character;
                 enterButton.interactable = true;
-                selectionStatus.text = character.Name + " (ID " + character.Id + ")";
+                selectionStatus.text = character.Name + "  ·  Level " + character.Level;
             });
         }
-        enterButton = ActionButton(panel, "Select Character", 82);
+        enterButton = ActionButton(panel, "Select Character", 85);
         enterButton.interactable = false;
         enterButton.onClick.AddListener(() =>
         {
@@ -380,20 +496,21 @@ public class LoginManager : MonoBehaviour
             enterButton.interactable = false;
             selectionStatus.text = "Selecting " + highlightedCharacter.Name + "…";
         });
-        ActionButton(panel, "Back", -82).onClick.AddListener(CloseList);
+        ActionButton(panel, "Back", -153).onClick.AddListener(CloseList);
     }
 
-    private static Color RowColor => new Color(.22f, .25f, .30f);
+    private static Color RowColor => new Color(.12f, .17f, .18f);
 
     private void Column(RectTransform row, string title, string value, float left, float right)
     {
-        var label = Label(title, row, value, 16);
+        var label = Label(title, row, value, 19);
+        if (left == 0) label.alignment = TextAlignmentOptions.MidlineLeft;
         label.overflowMode = TextOverflowModes.Ellipsis;
         label.textWrappingMode = TextWrappingModes.NoWrap;
         var rect = label.rectTransform;
         rect.anchorMin = new Vector2(left, 0);
         rect.anchorMax = new Vector2(right, 1);
-        rect.offsetMin = new Vector2(4, 0);
+        rect.offsetMin = new Vector2(12, 0);
         rect.offsetMax = new Vector2(-4, 0);
     }
 
@@ -406,15 +523,13 @@ public class LoginManager : MonoBehaviour
         SelectedWorldId = null;
         selectedRow = null;
         feedback.text = "";
+        SetArtwork(loginArtwork, "Login");
         SetFormVisible(true);
     }
 
     private void SetFormVisible(bool visible)
     {
-        usernameInput.gameObject.SetActive(visible);
-        passwordInput.gameObject.SetActive(visible);
-        loginButton.gameObject.SetActive(visible);
-        feedback.gameObject.SetActive(visible);
+        form.gameObject.SetActive(visible);
     }
 
     private TMP_Text Label(string name, Transform parent, string value, int size)
@@ -422,6 +537,7 @@ public class LoginManager : MonoBehaviour
         var label = Rect(name, parent).gameObject.AddComponent<TextMeshProUGUI>();
         label.font = usernameInput.textComponent.font;
         label.fontSize = size;
+        label.color = Ivory;
         label.alignment = TextAlignmentOptions.Center;
         label.raycastTarget = false;
         label.richText = false;
