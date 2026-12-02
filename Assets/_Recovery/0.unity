@@ -110864,6 +110864,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LoginManager
   usernameInput: {fileID: 2030595400}
   passwordInput: {fileID: 228179383}
+  gameServerPlayerCertificate: {fileID: 4900000, guid: 32da51ee5723405a9e0dce265885e853, type: 3}
 --- !u!1 &2056760364
 GameObject:
   m_ObjectHideFlags: 0

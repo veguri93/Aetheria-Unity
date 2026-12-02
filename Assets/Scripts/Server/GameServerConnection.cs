@@ -1,20 +1,33 @@
 using UnityEngine;
 using System.Net.Sockets;
 using System.Text;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine.SceneManagement;
 
 public class GameServerConnection : MonoBehaviour
 {
     public static GameServerConnection Instance { get; private set; }
 
-    private TcpClient _client;
-    public bool IsConnected => _client != null && _client.Connected;
+    private TcpClient connecting;
+    private GameplayChannel channel;
+    private bool secure;
+    private bool ready;
+    private readonly List<Behaviour> gatedControls = new List<Behaviour>();
+    public bool IsConnected => ready && channel != null && channel.Open;
+
+    private Task WriteAsync(byte[] frame) => channel.WriteAsync(CancellationToken.None, frame);
     public async void SendNpcDialogueAction(int npcId, string token, string action)
     {
         try
         {
             if (!IsConnected) return;
             string encoded = System.Convert.ToBase64String(Encoding.UTF8.GetBytes(action));
-            await _client.GetStream().WriteAsync(BuildPacket(49, npcId + "|" + token + "|" + encoded));
+            await WriteAsync(BuildPacket(49, npcId + "|" + token + "|" + encoded));
         }
         catch (System.Exception ex) { Debug.LogWarning("NPC action failed: " + ex.Message); }
     }
@@ -27,48 +40,138 @@ public class GameServerConnection : MonoBehaviour
 
     private async void Start()
     {
+        if (LoginManager.Instance != null && !LoginManager.Instance.UseLegacyGameServerLogin)
+        {
+            GateControls();
+            return;
+        }
+
+        var tcp = new TcpClient();
+        connecting = tcp;
         try
         {
-            _client = new TcpClient();
+            await tcp.ConnectAsync("127.0.0.1", 7777);
+            if (connecting != tcp) return;
+            connecting = null;
+            var legacy = new GameplayChannel(tcp.GetStream(), tcp);
+            channel = legacy;
+            ready = true;
+            ReceiveGameplay(legacy, true);
+        }
+        catch (Exception ex)
+        {
+            if (connecting != tcp) return;
+            connecting = null;
+            tcp.Dispose();
+            Debug.LogWarning("Legacy GameServer connection failed: " + ex.Message);
+        }
+    }
 
+    private void GateControls()
+    {
+        var player = LocalPlayer.Instance;
+        if (player == null) return;
+        Gate(player.GetComponent<PlayerInputController>());
+        Gate(player.GetComponent<PlayerInteraction>());
+        Gate(FindAnyObjectByType<CameraController>());
+    }
 
+    private void Gate(Behaviour component)
+    {
+        if (component == null || !component.enabled) return;
+        gatedControls.Add(component);
+        component.enabled = false;
+    }
 
-            await _client.ConnectAsync("127.0.0.1", 7777);
+    internal void InstallSecure(GameplayChannel admitted, List<ClientPacket> initial, string selectedName)
+    {
+        if (!isActiveAndEnabled || channel != null || connecting != null || !admitted.Open)
+            throw new InvalidOperationException("Gameplay connection is unavailable.");
+        if (LocalPlayer.Instance == null || initial.Count(p => p.Type == 7) != 1)
+            throw new InvalidDataException("Missing or ambiguous local player spawn.");
 
-
-
-            NetworkStream stream = _client.GetStream();
-
-            ClientPacketReader packetReader = new(stream);
-
-            // Receive WELCOME
-            ClientPacket packet = await packetReader.ReadPacketAsync();
-
-
-
-            // Continuously receive packets
-            while (true)
+        secure = true;
+        channel = admitted;
+        try
+        {
+            foreach (var packet in initial)
             {
-                ClientPacket incomingPacket =
-                    await packetReader.ReadPacketAsync();
+                ClientPacketHandler.Handle(packet);
+                if (packet.Type == 7 && (LocalPlayer.Instance.PlayerId <= 0 || LocalPlayer.Instance.Name != selectedName))
+                    throw new InvalidDataException("Could not initialize the selected player.");
+            }
+            ready = true;
+            foreach (var component in gatedControls)
+                if (component != null) component.enabled = true;
+            gatedControls.Clear();
+        }
+        catch
+        {
+            EndConnection(admitted, "Could not initialize the selected player. Sign in again.");
+            throw;
+        }
+    }
 
-                if (_client == null) break; // Ignore a response queued before a trade timeout.
-                ClientPacketHandler.Handle(incomingPacket);
+    internal async void ReceiveGameplay(GameplayChannel active, bool consumeWelcome = false)
+    {
+        try
+        {
+            if (consumeWelcome) await active.Reader.ReadPacketAsync();
+            while (channel == active)
+            {
+                var packet = await active.Reader.ReadPacketAsync();
+                if (channel != active || !active.Open) return;
+                if (secure) GameplayChannel.ValidateGameplay(packet);
+                ClientPacketHandler.Handle(packet);
             }
         }
-
-        catch (System.Exception ex)
+        catch (Exception ex)
         {
-            bool tradeAlreadyDisconnected = _client == null;
-            NpcHtmlWindow.Instance?.Hide();
-            _client?.Close();
-            _client = null;
-            MerchantPurchaseState.Disconnected();
-            if (!tradeAlreadyDisconnected) TradeWindowUI.Instance?.Disconnected();
-            NotifyAttackConnectionLost();
-            Debug.LogException(ex);
+            if (channel == active) Debug.LogWarning("GameServer session ended: " + ex.Message);
         }
+        finally
+        {
+            if (channel == active) EndConnection(active, "GameServer disconnected. Sign in again.");
+        }
+    }
 
+    private void EndConnection(GameplayChannel active, string message)
+    {
+        if (active == null || channel != active) return;
+        channel = null;
+        ready = false;
+        active.Dispose();
+        NpcHtmlWindow.Instance?.Hide();
+        MerchantPurchaseState.Disconnected();
+        TradeWindowUI.Instance?.Disconnected();
+        NotifyAttackConnectionLost();
+        if (secure && isActiveAndEnabled && Application.isPlaying)
+        {
+            // Scene-owned actors, snapshots and movement flags must start fresh on the next login.
+            GateControls();
+            ClearGameplayCaches();
+            LoginManager.SetDisconnectMessage(message);
+            SceneManager.LoadSceneAsync(gameObject.scene.buildIndex);
+        }
+    }
+
+    private static void ClearGameplayCaches()
+    {
+        ClientInventory.Clear();
+        ClientSkillBook.Clear();
+        SkillReuseTracker.Clear();
+        SkillToggleTracker.Clear();
+    }
+
+    private void OnDisable()
+    {
+        var active = channel;
+        channel = null;
+        ready = false;
+        active?.Dispose();
+        connecting?.Dispose();
+        connecting = null;
+        if (secure) ClearGameplayCaches();
     }
 
     public async void SendPlayerMove(
@@ -77,7 +180,7 @@ public class GameServerConnection : MonoBehaviour
 {
     try
     {
-        if (_client == null || !_client.Connected)
+        if (!IsConnected)
             return;
 
         string data = string.Join(
@@ -91,7 +194,7 @@ public class GameServerConnection : MonoBehaviour
             6,
             data);
 
-        await _client.GetStream().WriteAsync(packet);
+        await WriteAsync(packet);
     }
     catch (System.Exception ex)
     {
@@ -105,7 +208,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null || !_client.Connected)
+            if (!IsConnected)
                 return;
 
             if (string.IsNullOrWhiteSpace(message))
@@ -118,7 +221,7 @@ public class GameServerConnection : MonoBehaviour
                 8,
                 data);
 
-            await _client.GetStream().WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -133,7 +236,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null || !_client.Connected)
+            if (secure || !IsConnected)
             {
                 Debug.LogWarning(
                     "Cannot login: not connected to GameServer.");
@@ -148,7 +251,7 @@ public class GameServerConnection : MonoBehaviour
                 9,
                 data);
 
-            await _client.GetStream().WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -161,14 +264,14 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null || !_client.Connected)
+            if (secure || !IsConnected)
                 return;
 
             byte[] packet = BuildPacket(
                 2,
                 "HELLO");
 
-            await _client.GetStream().WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -179,9 +282,10 @@ public class GameServerConnection : MonoBehaviour
 
     public async void SendAttackRequest(int monsterId, long requestId)
     {
+        var active = channel;
         try
         {
-            if (_client == null || !_client.Connected)
+            if (!IsConnected)
             {
                 NotifyAttackConnectionLost();
                 return;
@@ -190,10 +294,11 @@ public class GameServerConnection : MonoBehaviour
             byte[] packet =
                 BuildPacket(11, $"{requestId}|{monsterId}");
 
-            await _client.GetStream().WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
+            if (active != channel || this == null) return;
             Debug.LogError(
                 $"Failed to send attack request: {ex.Message}");
 
@@ -205,15 +310,13 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null || !_client.Connected) return;
-            await _client.GetStream().WriteAsync(BuildPacket(89, requestId.ToString()));
+            if (!IsConnected) return;
+            await WriteAsync(BuildPacket(89, requestId.ToString()));
         }
         catch (System.Exception ex)
         {
             Debug.LogError($"Failed to cancel attack: {ex.Message}");
-            _client?.Close();
-            _client = null;
-            NotifyAttackConnectionLost();
+            // A failed write closes its own channel and wakes the receive loop.
         }
     }
 
@@ -243,7 +346,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null || !_client.Connected)
+            if (!IsConnected)
                 return;
 
             if (string.IsNullOrWhiteSpace(destination))
@@ -254,7 +357,7 @@ public class GameServerConnection : MonoBehaviour
                     17,
                     destination);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -269,7 +372,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null || !_client.Connected)
+            if (!IsConnected)
                 return;
 
             string data;
@@ -295,9 +398,7 @@ public class GameServerConnection : MonoBehaviour
                     21,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(
+            await WriteAsync(
                     packet);
         }
         catch (System.Exception ex)
@@ -311,8 +412,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -325,9 +425,7 @@ public class GameServerConnection : MonoBehaviour
                     22,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -343,8 +441,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -375,9 +472,7 @@ public class GameServerConnection : MonoBehaviour
                     27,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -390,8 +485,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -409,9 +503,7 @@ public class GameServerConnection : MonoBehaviour
                     30,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -428,8 +520,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -471,9 +562,7 @@ public class GameServerConnection : MonoBehaviour
                     33,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(
+            await WriteAsync(
                     packet);
         }
         catch (System.Exception ex)
@@ -491,8 +580,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -511,9 +599,7 @@ public class GameServerConnection : MonoBehaviour
                     35,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(
+            await WriteAsync(
                     packet);
         }
         catch (System.Exception ex)
@@ -530,11 +616,11 @@ public class GameServerConnection : MonoBehaviour
     int entryId,
     int quantity)
     {
+        var active = channel;
         if (!MerchantPurchaseState.Begin(out long requestId)) return;
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 MerchantPurchaseState.Complete(requestId, false);
                 return;
@@ -563,13 +649,12 @@ public class GameServerConnection : MonoBehaviour
                     46,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(
+            await WriteAsync(
                     packet);
         }
         catch (System.Exception ex)
         {
+            if (active != channel || this == null) return;
             MerchantPurchaseState.Complete(requestId, false);
             Debug.LogError(
                 $"Failed to send multisell buy request: " +
@@ -583,8 +668,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -606,9 +690,7 @@ public class GameServerConnection : MonoBehaviour
                     44,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(
+            await WriteAsync(
                     packet);
         }
         catch (System.Exception ex)
@@ -623,8 +705,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -643,9 +724,7 @@ public class GameServerConnection : MonoBehaviour
                     42,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(
+            await WriteAsync(
                     packet);
         }
         catch (System.Exception ex)
@@ -660,8 +739,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -674,9 +752,7 @@ public class GameServerConnection : MonoBehaviour
                     47,
                     objectId.ToString());
 
-            await _client
-                .GetStream()
-                .WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -691,8 +767,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -714,9 +789,7 @@ public class GameServerConnection : MonoBehaviour
                     50,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -732,8 +805,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -755,9 +827,7 @@ public class GameServerConnection : MonoBehaviour
                     56,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -773,8 +843,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -796,9 +865,7 @@ public class GameServerConnection : MonoBehaviour
                     57,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -813,8 +880,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -837,9 +903,7 @@ public class GameServerConnection : MonoBehaviour
                     58,
                     data);
 
-            await _client
-                .GetStream()
-                .WriteAsync(packet);
+            await WriteAsync(packet);
         }
         catch (System.Exception ex)
         {
@@ -855,8 +919,7 @@ public class GameServerConnection : MonoBehaviour
 
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
                 return;
 
             if (targetPlayerId <= 0)
@@ -870,7 +933,7 @@ public class GameServerConnection : MonoBehaviour
                     60,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -884,8 +947,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -895,7 +957,7 @@ public class GameServerConnection : MonoBehaviour
                     62,
                     string.Empty);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -910,8 +972,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -921,7 +982,7 @@ public class GameServerConnection : MonoBehaviour
                     63,
                     string.Empty);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -935,8 +996,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -946,7 +1006,7 @@ public class GameServerConnection : MonoBehaviour
                     64,
                     string.Empty);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -962,8 +1022,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -979,7 +1038,7 @@ public class GameServerConnection : MonoBehaviour
                     66,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -993,8 +1052,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1004,7 +1062,7 @@ public class GameServerConnection : MonoBehaviour
                     67,
                     string.Empty);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1019,8 +1077,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1033,7 +1090,7 @@ public class GameServerConnection : MonoBehaviour
                     69,
                     targetCharacterId.ToString());
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1048,8 +1105,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1062,7 +1118,7 @@ public class GameServerConnection : MonoBehaviour
                     71,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1078,8 +1134,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1098,7 +1153,7 @@ public class GameServerConnection : MonoBehaviour
                     73,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1112,8 +1167,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1123,7 +1177,7 @@ public class GameServerConnection : MonoBehaviour
                     75,
                     string.Empty);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1138,8 +1192,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1149,7 +1202,7 @@ public class GameServerConnection : MonoBehaviour
                     76,
                     string.Empty);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1166,8 +1219,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1189,7 +1241,7 @@ public class GameServerConnection : MonoBehaviour
                     79,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1205,8 +1257,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1219,7 +1270,7 @@ public class GameServerConnection : MonoBehaviour
                     81,
                     questId.ToString());
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1236,8 +1287,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1259,7 +1309,7 @@ public class GameServerConnection : MonoBehaviour
                     82,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1276,8 +1326,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1299,7 +1348,7 @@ public class GameServerConnection : MonoBehaviour
                     83,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1316,8 +1365,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1339,7 +1387,7 @@ public class GameServerConnection : MonoBehaviour
                     84,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1356,8 +1404,7 @@ public class GameServerConnection : MonoBehaviour
     {
         try
         {
-            if (_client == null ||
-                !_client.Connected)
+            if (!IsConnected)
             {
                 return;
             }
@@ -1379,7 +1426,7 @@ public class GameServerConnection : MonoBehaviour
                     85,
                     payload);
 
-            await _client.GetStream().WriteAsync(
+            await WriteAsync(
                 packet);
         }
         catch (System.Exception ex)
@@ -1389,8 +1436,6 @@ public class GameServerConnection : MonoBehaviour
                 $"{ex.Message}");
         }
     }
-
-    private readonly System.Threading.SemaphoreSlim tradeSendLock = new System.Threading.SemaphoreSlim(1, 1);
 
     public async void SendTradeInvitation(int targetId)
     {
@@ -1405,41 +1450,29 @@ public class GameServerConnection : MonoBehaviour
 
     private async System.Threading.Tasks.Task SendTradeFramesAsync(params byte[][] packets)
     {
-        var client = _client;
-        bool acquired = false;
-        using var timeout = new System.Threading.CancellationTokenSource(System.TimeSpan.FromSeconds(5));
-        // Closing also interrupts writes on runtimes that cannot cancel an in-flight socket write.
-        using var abort = timeout.Token.Register(() => client?.Close());
-        try
+        var active = channel;
+        if (!IsConnected) return;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var abort = timeout.Token.Register(active.Dispose);
+        try { await active.WriteAsync(timeout.Token, packets); }
+        catch (Exception ex)
         {
-            await tradeSendLock.WaitAsync(timeout.Token);
-            acquired = true;
-            if (client == null || !ReferenceEquals(client, _client) || !client.Connected)
-                throw new System.IO.IOException("Not connected");
-            foreach (byte[] packet in packets)
-                await client.GetStream().WriteAsync(packet, 0, packet.Length, timeout.Token);
-        }
-        catch (System.Exception ex)
-        {
+            if (channel != active) return;
             Debug.LogWarning("Trade send failed: " + ex.Message);
-            if (ReferenceEquals(client, _client)) DisconnectForTradeFailure();
+            DisconnectForTradeFailure();
         }
-        finally { if (acquired) tradeSendLock.Release(); }
     }
 
     public void DisconnectForTradeFailure()
     {
-        var client = _client;
-        _client = null;
-        client?.Close();
-        TradeWindowUI.Instance?.Disconnected();
+        EndConnection(channel, "Trade connection ended. Sign in again.");
     }
 
     private byte[] BuildPacket(ushort packetType, string data)
     {
         byte[] dataBytes = Encoding.UTF8.GetBytes(data);
 
-        ushort length = (ushort)(2 + dataBytes.Length);
+        ushort length = checked((ushort)(2 + dataBytes.Length));
 
         byte[] packet = new byte[2 + length];
 

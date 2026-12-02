@@ -1,11 +1,11 @@
-using System.Net.Sockets;
+using System.IO;
 using System.Threading.Tasks;
 
 public class ClientPacketReader
 {
-    private readonly NetworkStream _stream;
+    private readonly Stream _stream;
 
-    public ClientPacketReader(NetworkStream stream)
+    public ClientPacketReader(Stream stream)
     {
         _stream = stream;
     }
@@ -14,17 +14,18 @@ public class ClientPacketReader
     {
         byte[] lengthBuffer = new byte[2];
 
-        await ReadExactlyAsync(lengthBuffer, 2);
+        await ReadExactlyAsync(lengthBuffer, 2).ConfigureAwait(false);
 
         ushort length = System.BitConverter.ToUInt16(
             lengthBuffer,
             0);
 
+        if (length < 2) throw new InvalidDataException("Invalid gameplay frame length.");
         byte[] packetBuffer = new byte[length];
 
         await ReadExactlyAsync(
             packetBuffer,
-            length);
+            length).ConfigureAwait(false);
 
         ushort packetType = System.BitConverter.ToUInt16(
             packetBuffer,
@@ -55,11 +56,11 @@ public class ClientPacketReader
             int bytesRead = await _stream.ReadAsync(
                 buffer,
                 totalRead,
-                length - totalRead);
+                length - totalRead).ConfigureAwait(false);
 
             if (bytesRead == 0)
             {
-                throw new System.Exception(
+                throw new EndOfStreamException(
                     "Server disconnected.");
             }
 
