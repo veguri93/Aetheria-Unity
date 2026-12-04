@@ -103,7 +103,7 @@ internal static class SecureLoginClient
         return Utf8.GetByteCount(value);
     }
 
-    internal static async Task<byte[]> ReadFrame(Stream stream, int type, CancellationToken token)
+    internal static async Task<byte[]> ReadFrame(Stream stream, int? type, CancellationToken token)
     {
         var prefix = new byte[2];
         await Fill(stream, prefix, token).ConfigureAwait(false);
@@ -113,7 +113,7 @@ internal static class SecureLoginClient
         try
         {
             await Fill(stream, body, token).ConfigureAwait(false);
-            if (ReadShort(body, 0) != type || body[2] != 1) throw InvalidPacket();
+            if ((type.HasValue && ReadShort(body, 0) != type.Value) || body[2] != 1) throw InvalidPacket();
             return body;
         }
         catch

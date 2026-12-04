@@ -378392,6 +378392,7 @@ GameObject:
   - component: {fileID: 2126976110}
   - component: {fileID: 2126976109}
   - component: {fileID: 2126976111}
+  - component: {fileID: 9126090123}
   m_Layer: 0
   m_Name: Forgotten Valley
   m_TagString: Untagged
@@ -378399,6 +378400,22 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &9126090123
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2126976108}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8f8c7bd2627406dbb754a7c97c10a9a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Aetheia.EnvironmentArt.ValleyAtmosphere
+  weather: 1
+  sunlightAngles: {x: 32, y: -78, z: 0}
+  weatherSky: {fileID: 2100000, guid: 52180f33563b486595096c29d2e27ddc, type: 2}
+  rainMaterial: {fileID: 2100000, guid: fd486b22e4424ac4bbaec28353558f64, type: 2}
 --- !u!114 &2126976109
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -11,6 +11,29 @@ internal sealed class CharacterSummary
     internal string Name, Race, Gender;
 }
 
+internal sealed class CharacterDraft
+{
+    internal readonly byte Race, Gender;
+    internal readonly int ClassId;
+    internal readonly string Name;
+
+    internal CharacterDraft(byte race, byte gender, int classId, string name)
+    {
+        Race = race;
+        Gender = gender;
+        ClassId = classId;
+        Name = name;
+    }
+
+    internal static bool ValidName(string name)
+    {
+        if (name == null || name.Length < 3 || name.Length > 32) return false;
+        foreach (char c in name)
+            if (!(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z')) return false;
+        return true;
+    }
+}
+
 internal static class SecureCharacterClient
 {
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
@@ -47,12 +70,46 @@ internal static class SecureCharacterClient
         return stream.WriteAsync(frame, 0, frame.Length, token);
     }
 
-    internal static async Task<bool> ReadChoiceAsync(Stream stream, CancellationToken token)
+    internal static Task SendCreationAsync(Stream stream, CharacterDraft draft, CancellationToken token)
     {
-        var body = await SecureLoginClient.ReadFrame(stream, 109, token).ConfigureAwait(false);
-        if (body.Length != 4 || body[3] > 1) throw new InvalidDataException("Invalid character selection response.");
-        return body[3] == 0;
+        if (!CharacterDraft.ValidName(draft.Name) || draft.Gender > 1 ||
+            !(draft.Race == 0 && (draft.ClassId == 0 || draft.ClassId == 9) || draft.Race == 1 && draft.ClassId == 16))
+            throw new ArgumentException("Invalid character creation request.");
+        byte[] name = Utf8.GetBytes(draft.Name);
+        using var buffer = new MemoryStream();
+        using var writer = new BinaryWriter(buffer, Utf8, true);
+        writer.Write((ushort)(10 + name.Length));
+        writer.Write((ushort)112);
+        writer.Write((byte)1);
+        writer.Write(draft.Race);
+        writer.Write(draft.Gender);
+        writer.Write(draft.ClassId);
+        writer.Write((byte)name.Length);
+        writer.Write(name);
+        byte[] frame = buffer.ToArray();
+        return stream.WriteAsync(frame, 0, frame.Length, token);
     }
+
+    internal static byte Result(byte[] body, bool creating)
+    {
+        if (body.Length != 4 || SecureLoginClient.ReadShort(body, 0) != (creating ? 113 : 109) ||
+            body[2] != 1 || body[3] > (creating ? 8 : 1))
+            throw new InvalidDataException("Invalid character response.");
+        return body[3];
+    }
+
+    internal static string CreationFailure(byte result) => result switch
+    {
+        1 => "Use 3–32 letters (A–Z) for the name.",
+        2 => "That name is taken. Choose another.",
+        3 => "This account already has five characters.",
+        4 => "GameServer declined this race.",
+        5 => "This starting class is unavailable for that race.",
+        6 => "GameServer declined this gender.",
+        7 => "GameServer could not create the character. Try again.",
+        8 => "A character is already selected. Sign in again.",
+        _ => throw new InvalidDataException("Unknown creation result.")
+    };
 
     private static string ReadText(BinaryReader reader, int limit)
     {

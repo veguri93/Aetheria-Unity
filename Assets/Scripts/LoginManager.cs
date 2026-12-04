@@ -23,6 +23,7 @@ public class LoginManager : MonoBehaviour
     [SerializeField] private Texture2D loginArtwork;
     [SerializeField] private Texture2D serverArtwork;
     [SerializeField] private Texture2D characterArtwork;
+    private CharacterSelectionPreview preview;
     private RawImage backdrop;
     private AspectRatioFitter artFit;
     private RectTransform form;
@@ -469,6 +470,18 @@ public class LoginManager : MonoBehaviour
         selectedRow = null;
         SetArtwork(characterArtwork, "Characters");
         var panel = SelectionPanel("Select a Character", characters.Length, 72, out var viewport, out var content);
+        if (characters.Length > 0)
+        {
+            var area = Rect("Character preview", transform);
+            area.SetSiblingIndex(panel.GetSiblingIndex());
+            area.anchorMin = new Vector2(.39f, .09f);
+            area.anchorMax = new Vector2(.97f, .94f);
+            area.offsetMin = area.offsetMax = Vector2.zero;
+            preview = area.gameObject.AddComponent<CharacterSelectionPreview>();
+            var notice = Label("Preview status", area, "", 22);
+            Stretch(notice.rectTransform);
+            preview.Initialize(notice);
+        }
         if (characters.Length == 0)
             Stretch(Label("Empty list", viewport, "This account has no characters.", 17).rectTransform);
         for (int i = 0; i < characters.Length; i++)
@@ -477,19 +490,17 @@ public class LoginManager : MonoBehaviour
             var button = SelectionRow(content, character.Name, i, 72, out var row, out var background);
             Column(row, "Name and level", character.Name + "\nLevel " + character.Level, 0, .52f);
             Column(row, "Character details", character.Race + " " + character.Gender + "\nClass " + character.ClassId, .52f, 1);
+            if (i == 0) HighlightCharacter(character, background);
             button.onClick.AddListener(() =>
             {
                 if (characterChoice == null || characterChoice.Task.IsCompleted) return;
-                if (selectedRow != null) selectedRow.color = RowColor;
-                selectedRow = background;
-                background.color = new Color(.43f, .33f, .16f);
-                highlightedCharacter = character;
+                HighlightCharacter(character, background);
                 enterButton.interactable = true;
                 selectionStatus.text = character.Name + "  ·  Level " + character.Level;
             });
         }
         enterButton = ActionButton(panel, "Select Character", 85);
-        enterButton.interactable = false;
+        enterButton.interactable = highlightedCharacter != null;
         enterButton.onClick.AddListener(() =>
         {
             if (highlightedCharacter == null || characterChoice == null || !characterChoice.TrySetResult(highlightedCharacter)) return;
@@ -500,6 +511,15 @@ public class LoginManager : MonoBehaviour
     }
 
     private static Color RowColor => new Color(.12f, .17f, .18f);
+
+    private void HighlightCharacter(CharacterSummary character, Image background)
+    {
+        if (selectedRow != null) selectedRow.color = RowColor;
+        selectedRow = background;
+        background.color = new Color(.43f, .33f, .16f);
+        highlightedCharacter = character;
+        preview.Show(character);
+    }
 
     private void Column(RectTransform row, string title, string value, float left, float right)
     {
@@ -516,6 +536,12 @@ public class LoginManager : MonoBehaviour
 
     private void CloseList()
     {
+        if (preview != null)
+        {
+            preview.gameObject.SetActive(false);
+            Destroy(preview.gameObject);
+            preview = null;
+        }
         CancelConnections();
         if (listPanel != null) Destroy(listPanel);
         selectedWorld = null;

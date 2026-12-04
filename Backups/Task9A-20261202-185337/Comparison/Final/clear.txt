@@ -1,0 +1,1 @@
+80 frames; median ms 187.79; p95 224.53; draws 2387; batches -1; cpu 212.85; gpu 210.90; allocated MB 1305; pose (0.00, 3.67, -7.73) (15.00, 0.00, 0.00); GPU NVIDIA GeForce GTX 1050 Ti; quality PC

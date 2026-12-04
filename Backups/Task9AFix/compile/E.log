@@ -1,0 +1,1 @@
+Assets\Scripts\Character\OverheadChatBubble.cs(38,13): warning CS0618: 'TMP_Text.enableWordWrapping' is obsolete: 'The enabledWordWrapping property is now obsolete. Please use the textWrappingMode property instead.'

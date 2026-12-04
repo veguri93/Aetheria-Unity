@@ -21,6 +21,7 @@ Shader "Aetheia/Woodland"
  CBUFFER_START(UnityPerMaterial)
  float _Cutoff,_Leaves,_Cull;
  CBUFFER_END
+ #include "Assets/Aetheia/Environments/ForgottenValley/GameWorld/ValleyAir.hlsl"
  float4 _AetheiaWind,_AetheiaGust;
  float3 _LightDirection,_LightPosition;
  struct A {float4 p:POSITION; float3 n:NORMAL; float4 tangent:TANGENT; float2 uv:TEXCOORD0; float4 mask:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID};
@@ -80,6 +81,7 @@ Shader "Aetheia/Woodland"
     shadow=ComputeScreenPos(TransformWorldToHClip(i.world));
  #endif
     Light sun=GetMainLight(shadow);
+    albedo*=1-.14*_ValleyWetness;
     half nl=dot(n,sun.direction);half3 ambient=max(SampleSH(n),half3(.06,.065,.06));
     half3 view=SafeNormalize(GetWorldSpaceViewDir(i.world));
  #if defined(_LEAVES)
@@ -91,7 +93,7 @@ Shader "Aetheia/Woodland"
     half spec=.075*(1-rough)*pow(saturate(dot(n,SafeNormalize(view+sun.direction))),lerp(60.h,6.h,rough));
     half3 lit=albedo*ambient+(albedo*saturate(nl)+spec)*sun.color*sun.shadowAttenuation;
  #endif
-    return half4(MixFog(lit,i.fog),1);
+    return half4(MixFog(ValleyAir(lit,i.world,sun.direction),i.fog),1);
  }
  ENDHLSL
  }

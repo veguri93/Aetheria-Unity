@@ -22,10 +22,11 @@ Shader "Aetheia/Botanical Groundcover"
  CBUFFER_START(UnityPerMaterial)
  float _Cutoff,_Leaves,_Cull,_WindResponse;
  CBUFFER_END
+ #include "Assets/Aetheia/Environments/ForgottenValley/GameWorld/ValleyAir.hlsl"
  float4 _AetheiaWind,_AetheiaGust;
  float3 _LightDirection,_LightPosition;
  struct A {float4 p:POSITION; float3 n:NORMAL; float4 tangent:TANGENT; float2 uv:TEXCOORD0; float4 mask:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID};
- struct V {float4 pos:SV_POSITION; float3 world:TEXCOORD0; half3 n:TEXCOORD1; float2 uv:TEXCOORD2; half4 tangent:TEXCOORD3; half fog:TEXCOORD4;};
+ struct V {float4 pos:SV_POSITION; float3 world:TEXCOORD0; half3 n:TEXCOORD1; float2 uv:TEXCOORD2; half4 tangent:TEXCOORD3; half fog:TEXCOORD4; half rootShade:TEXCOORD5;};
  V PlantVertex(A v)
  {
     UNITY_SETUP_INSTANCE_ID(v);
@@ -45,7 +46,7 @@ Shader "Aetheia/Botanical Groundcover"
     p.y+=breeze*flutter*.48;
     o.world=p;o.pos=TransformWorldToHClip(p);o.n=TransformObjectToWorldNormal(v.n);
     o.tangent=half4(TransformObjectToWorldDir(v.tangent.xyz),v.tangent.w*GetOddNegativeScale());
-    o.uv=v.uv;o.fog=ComputeFogFactor(o.pos.z);return o;
+    o.rootShade=lerp(.79,1,saturate(height*5));o.uv=v.uv;o.fog=ComputeFogFactor(o.pos.z);return o;
  }
  half4 SamplePlant(float2 uv) {half4 c=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,uv);
  clip(c.a-_Cutoff);
@@ -75,6 +76,7 @@ Shader "Aetheia/Botanical Groundcover"
     shadow=ComputeScreenPos(TransformWorldToHClip(i.world));
  #endif
     Light sun=GetMainLight(shadow);
+    albedo*=lerp(1,i.rootShade,_ValleySurfaceDetail)*(1-.13*_ValleyWetness);
     half nl=dot(n,sun.direction);half3 ambient=max(SampleSH(n),half3(.06,.065,.06));
     half3 view=SafeNormalize(GetWorldSpaceViewDir(i.world));
     half rough=SAMPLE_TEXTURE2D(_RoughMap,sampler_RoughMap,i.uv).r;
@@ -83,7 +85,7 @@ Shader "Aetheia/Botanical Groundcover"
     half forwardScatter=.16*saturate(-nl)*(.55+.45*saturate(dot(-sun.direction,view)));
     half spec=.075*(1-rough)*pow(saturate(dot(n,SafeNormalize(view+sun.direction))),lerp(65.h,7.h,rough));
     half3 lit=albedo*ambient+sun.color*(albedo*(.18+.82*saturate(nl)+forwardScatter)+spec)*lerp(.12h,1.h,sun.shadowAttenuation);
-    return half4(MixFog(lit,i.fog),1);
+    return half4(MixFog(ValleyAir(lit,i.world,sun.direction),i.fog),1);
  }
  ENDHLSL
  }
