@@ -103,6 +103,12 @@ public sealed class CharacterSelectionPreview : MonoBehaviour, IDragHandler
     private static bool Matches(string value, string expected) =>
         string.Equals(value?.Trim(), expected, StringComparison.OrdinalIgnoreCase);
 
+    internal void Hide()
+    {
+        ClearModel();
+        notice.text = "";
+    }
+
     private void CreateStage()
     {
         stageScene = SceneManager.CreateScene("Character portrait " + Guid.NewGuid().ToString("N"));

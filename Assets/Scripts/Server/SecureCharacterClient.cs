@@ -38,6 +38,41 @@ internal static class SecureCharacterClient
 {
     private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
+    // The UI supplies one command. This turn owns the idle read, its reply, and
+    // any resulting roster refresh before the next turn or gameplay can read.
+    internal static async Task<(byte result, CharacterSummary[] roster)> RunTurnAsync(
+        Stream stream, Task<(CharacterSummary selection, CharacterDraft draft)> command,
+        CancellationTokenSource deadline, Action abort)
+    {
+        var reply = SecureLoginClient.ReadFrame(stream, null, deadline.Token);
+        try
+        {
+            await Task.WhenAny(command, reply).ConfigureAwait(false);
+            if (reply.IsCompleted)
+            {
+                await reply.ConfigureAwait(false);
+                throw new InvalidDataException("Unsolicited character response.");
+            }
+            var (selection, draft) = await command.ConfigureAwait(false);
+            deadline.CancelAfter(TimeSpan.FromSeconds(20));
+            bool creating = draft != null;
+            if (creating) await SendCreationAsync(stream, draft, deadline.Token).ConfigureAwait(false);
+            else await SendChoiceAsync(stream, selection.Id, deadline.Token).ConfigureAwait(false);
+            byte result = Result(await reply.ConfigureAwait(false), creating);
+            CharacterSummary[] roster = null;
+            if (creating && result == 0)
+                roster = await ListAsync(stream, deadline.Token).ConfigureAwait(false);
+            deadline.Token.ThrowIfCancellationRequested();
+            deadline.CancelAfter(Timeout.Infinite);
+            return (result, roster);
+        }
+        finally
+        {
+            if (!reply.IsCompleted) abort();
+            try { await reply.ConfigureAwait(false); } catch { /* Preserve original failure. */ }
+        }
+    }
+
     internal static async Task<CharacterSummary[]> ListAsync(Stream stream, CancellationToken token)
     {
         byte[] request = { 3, 0, 106, 0, 1 };

@@ -23,7 +23,11 @@ public class LoginManager : MonoBehaviour
     [SerializeField] private Texture2D loginArtwork;
     [SerializeField] private Texture2D serverArtwork;
     [SerializeField] private Texture2D characterArtwork;
+    [SerializeField] private CharacterSelectionPreview.Variant[] previewModels;
     private CharacterSelectionPreview preview;
+    private CharacterSummary[] roster;
+    private CanvasGroup creationForm;
+    private Button createCharacterButton;
     private RawImage backdrop;
     private AspectRatioFitter artFit;
     private RectTransform form;
@@ -39,7 +43,7 @@ public class LoginManager : MonoBehaviour
     private TMP_Text selectionStatus;
     private SecureTlsConnection loginSession;
     private SecureTlsConnection admittedSession;
-    private TaskCompletionSource<CharacterSummary> characterChoice;
+    private TaskCompletionSource<(CharacterSummary selection, CharacterDraft draft)> characterChoice;
     private CharacterSummary highlightedCharacter;
     private TaskCompletionSource<bool> enterRequested;
     private static string disconnectMessage;
@@ -362,39 +366,41 @@ public class LoginManager : MonoBehaviour
             ShowCharacters(characters);
             while (admittedSession == session)
             {
-                var choice = new TaskCompletionSource<CharacterSummary>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var choice = new TaskCompletionSource<(CharacterSummary selection, CharacterDraft draft)>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
                 characterChoice = choice;
-                // Keep exactly one read pending while the player chooses. EOF also wakes an idle list.
-                var reply = SecureCharacterClient.ReadChoiceAsync(session.Stream, deadline.Token);
-                try
+                var (result, refreshed) = await SecureCharacterClient.RunTurnAsync(
+                    session.Stream, choice.Task, deadline, session.Dispose);
+                if (admittedSession != session) return;
+                characterChoice = null;
+                var (selection, draft) = await choice.Task;
+                if (draft != null)
                 {
-                    await Task.WhenAny(choice.Task, reply);
-                    if (admittedSession != session) return;
-                    if (reply.IsCompleted)
+                    if (result == 0)
                     {
-                        await reply;
-                        throw new InvalidDataException("Unexpected character selection response.");
+                        ShowCharacters(refreshed, draft.Name);
+                        selectionStatus.text = highlightedCharacter == null
+                            ? "Character created. The new entry is missing from the roster."
+                            : highlightedCharacter.Name + " created.";
                     }
-                    var character = await choice.Task;
-                    characterChoice = null;
-                    deadline.CancelAfter(TimeSpan.FromSeconds(20));
-                    await SecureCharacterClient.SendChoiceAsync(session.Stream, character.Id, deadline.Token);
-                    bool accepted = await reply;
-                    if (admittedSession != session) return;
-                    deadline.CancelAfter(Timeout.Infinite);
-                    if (accepted)
+                    else
                     {
-                        await OfferWorldEntry(session, character, deadline);
-                        return;
+                        string failure = SecureCharacterClient.CreationFailure(result);
+                        if (result == 8) throw new LoginRejectedException(failure);
+                        creationForm.interactable = true;
+                        selectionStatus.text = failure;
                     }
+                }
+                else if (result == 0)
+                {
+                    await OfferWorldEntry(session, selection, deadline);
+                    return;
+                }
+                else
+                {
                     selectionStatus.text = "GameServer declined this character. Choose again.";
                     enterButton.interactable = true;
-                }
-                finally
-                {
-                    // A canceled choice or failed write must also finish its outstanding read.
-                    if (!reply.IsCompleted) session.Dispose();
-                    try { await reply; } catch { /* The enclosing operation reports the failure. */ }
+                    createCharacterButton.interactable = true;
                 }
             }
         }
@@ -405,6 +411,8 @@ public class LoginManager : MonoBehaviour
                 : ex is LoginRejectedException ? ex.Message
                 : ex is InvalidDataException || ex is System.Text.DecoderFallbackException ? "Invalid GameServer response. Sign in again."
                 : "GameServer session ended. Sign in again.";
+            if (creationForm && !creationForm.interactable)
+                message += " Check your roster before creating again.";
             CloseList();
             feedback.text = message;
         }
@@ -463,25 +471,17 @@ public class LoginManager : MonoBehaviour
         }
     }
 
-    private void ShowCharacters(CharacterSummary[] characters)
+    private void ShowCharacters(CharacterSummary[] characters, string preferredName = null)
     {
+        roster = characters;
+        creationForm = null;
+        highlightedCharacter = null;
         listPanel.SetActive(false);
         Destroy(listPanel);
         selectedRow = null;
         SetArtwork(characterArtwork, "Characters");
         var panel = SelectionPanel("Select a Character", characters.Length, 72, out var viewport, out var content);
-        if (characters.Length > 0)
-        {
-            var area = Rect("Character preview", transform);
-            area.SetSiblingIndex(panel.GetSiblingIndex());
-            area.anchorMin = new Vector2(.39f, .09f);
-            area.anchorMax = new Vector2(.97f, .94f);
-            area.offsetMin = area.offsetMax = Vector2.zero;
-            preview = area.gameObject.AddComponent<CharacterSelectionPreview>();
-            var notice = Label("Preview status", area, "", 22);
-            Stretch(notice.rectTransform);
-            preview.Initialize(notice);
-        }
+        EnsurePreview(panel);
         if (characters.Length == 0)
             Stretch(Label("Empty list", viewport, "This account has no characters.", 17).rectTransform);
         for (int i = 0; i < characters.Length; i++)
@@ -490,7 +490,11 @@ public class LoginManager : MonoBehaviour
             var button = SelectionRow(content, character.Name, i, 72, out var row, out var background);
             Column(row, "Name and level", character.Name + "\nLevel " + character.Level, 0, .52f);
             Column(row, "Character details", character.Race + " " + character.Gender + "\nClass " + character.ClassId, .52f, 1);
-            if (i == 0) HighlightCharacter(character, background);
+            if (preferredName == null ? i == 0 : string.Equals(character.Name, preferredName, StringComparison.OrdinalIgnoreCase))
+            {
+                HighlightCharacter(character, background);
+                content.anchoredPosition = new Vector2(0, Mathf.Clamp(i * 72, 0, Mathf.Max(0, characters.Length * 72 - 226)));
+            }
             button.onClick.AddListener(() =>
             {
                 if (characterChoice == null || characterChoice.Task.IsCompleted) return;
@@ -499,15 +503,119 @@ public class LoginManager : MonoBehaviour
                 selectionStatus.text = character.Name + "  ·  Level " + character.Level;
             });
         }
-        enterButton = ActionButton(panel, "Select Character", 85);
+        createCharacterButton = ActionButton(panel, "Create Character", 1);
+        Place((RectTransform)createCharacterButton.transform, -42, -209, 184, 52);
+        createCharacterButton.onClick.AddListener(() => { if (CanChoose) ShowCreation(); });
+        enterButton = ActionButton(panel, "Select Character", 1);
+        Place((RectTransform)enterButton.transform, 151, -209, 190, 52);
         enterButton.interactable = highlightedCharacter != null;
         enterButton.onClick.AddListener(() =>
         {
-            if (highlightedCharacter == null || characterChoice == null || !characterChoice.TrySetResult(highlightedCharacter)) return;
+            if (highlightedCharacter == null || characterChoice == null || !characterChoice.TrySetResult((highlightedCharacter, null))) return;
             enterButton.interactable = false;
+            createCharacterButton.interactable = false;
             selectionStatus.text = "Selecting " + highlightedCharacter.Name + "…";
         });
-        ActionButton(panel, "Back", -153).onClick.AddListener(CloseList);
+        var back = ActionButton(panel, "Back", -1);
+        Place((RectTransform)back.transform, -193, -209, 108, 52);
+        back.onClick.AddListener(CloseList);
+        if (highlightedCharacter == null) preview.Hide();
+    }
+
+    private bool CanChoose => characterChoice != null && !characterChoice.Task.IsCompleted;
+
+    private void ShowCreation()
+    {
+        string previous = highlightedCharacter?.Name;
+        listPanel.SetActive(false);
+        Destroy(listPanel);
+        var panel = FramedPanel("Character creation", "Create a Character");
+        listPanel = panel.gameObject;
+        creationForm = listPanel.AddComponent<CanvasGroup>();
+        byte race = 0, gender = 0;
+        int classId = 0;
+
+        Button[] Options(string title, float y, string first, string second)
+        {
+            var label = Label(title, panel, title, 20);
+            label.color = Gold;
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            Place(label.rectTransform, -179, y, 106, 44);
+            var buttons = new[] { ActionButton(panel, first, 0), ActionButton(panel, second, 0) };
+            for (int i = 0; i < buttons.Length; i++)
+                Place((RectTransform)buttons[i].transform, -41 + i * 180, y, 172, 44);
+            return buttons;
+        }
+
+        var races = Options("Race", 104, "Human", "Dwarf");
+        var genders = Options("Gender", 51, "Male", "Female");
+        var classes = Options("Class", -2, "Human Warrior", "Human Mage");
+        var classLabel = classes[0].GetComponentInChildren<TMP_Text>();
+        void Mark(Button[] options, int active)
+        {
+            for (int i = 0; i < options.Length; i++)
+                options[i].image.color = i == active ? new Color(.46f, .32f, .16f) : RowColor;
+        }
+        void UpdateOptions()
+        {
+            Mark(races, race);
+            Mark(genders, gender);
+            Mark(classes, classId == 9 ? 1 : 0);
+            classLabel.text = race == 0 ? "Human Warrior" : "Dwarf";
+            classes[1].gameObject.SetActive(race == 0);
+            preview.Show(race == 0 ? "Human" : "Dwarf", gender == 0 ? "Male" : "Female", classId);
+        }
+        races[0].onClick.AddListener(() => { if (race != 0) { race = 0; classId = 0; UpdateOptions(); } });
+        races[1].onClick.AddListener(() => { race = 1; classId = 16; UpdateOptions(); });
+        genders[0].onClick.AddListener(() => { gender = 0; UpdateOptions(); });
+        genders[1].onClick.AddListener(() => { gender = 1; UpdateOptions(); });
+        classes[0].onClick.AddListener(() => { classId = race == 0 ? 0 : 16; UpdateOptions(); });
+        classes[1].onClick.AddListener(() => { classId = 9; UpdateOptions(); });
+        UpdateOptions();
+
+        var caption = Label("Name label", panel, "Character name (3–32 letters)", 19);
+        caption.color = Gold;
+        caption.alignment = TextAlignmentOptions.MidlineLeft;
+        Place(caption.rectTransform, 0, -51, 460, 30);
+        var nameField = Instantiate(usernameInput, panel, false);
+        nameField.name = "Character name";
+        nameField.SetTextWithoutNotify("");
+        nameField.characterLimit = 32;
+        Place((RectTransform)nameField.transform, 0, -93, 460, 46);
+        selectionStatus = Label("Creation status", panel, "", 19);
+        Place(selectionStatus.rectTransform, 0, -151, 464, 54);
+        ActionButton(panel, "Back", -153).onClick.AddListener(() =>
+        {
+            if (CanChoose) ShowCharacters(roster, previous);
+        });
+        ActionButton(panel, "Create", 85).onClick.AddListener(() =>
+        {
+            if (!CanChoose) return;
+            if (!CharacterDraft.ValidName(nameField.text))
+            {
+                selectionStatus.text = SecureCharacterClient.CreationFailure(1);
+                nameField.ActivateInputField();
+                return;
+            }
+            var draft = new CharacterDraft(race, gender, classId, nameField.text);
+            if (!characterChoice.TrySetResult((null, draft))) return;
+            creationForm.interactable = false;
+            selectionStatus.text = "Creating " + draft.Name + ".";
+        });
+    }
+
+    private void EnsurePreview(RectTransform panel)
+    {
+        if (preview != null) return;
+        var area = Rect("Character preview", transform);
+        area.SetSiblingIndex(panel.GetSiblingIndex());
+        area.anchorMin = new Vector2(.39f, .09f);
+        area.anchorMax = new Vector2(.97f, .94f);
+        area.offsetMin = area.offsetMax = Vector2.zero;
+        preview = area.gameObject.AddComponent<CharacterSelectionPreview>();
+        var notice = Label("Preview status", area, "", 22);
+        Stretch(notice.rectTransform);
+        preview.Initialize(notice, previewModels);
     }
 
     private static Color RowColor => new Color(.12f, .17f, .18f);
@@ -518,7 +626,7 @@ public class LoginManager : MonoBehaviour
         selectedRow = background;
         background.color = new Color(.43f, .33f, .16f);
         highlightedCharacter = character;
-        preview.Show(character);
+        preview.Show(character.Race, character.Gender, character.ClassId);
     }
 
     private void Column(RectTransform row, string title, string value, float left, float right)
@@ -602,6 +710,8 @@ public class LoginManager : MonoBehaviour
         characterChoice?.TrySetCanceled();
         characterChoice = null;
         highlightedCharacter = null;
+        roster = null;
+        creationForm = null;
         attempt?.Cancel();
         loginSession?.Dispose();
         loginSession = null;
