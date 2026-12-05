@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class PlayerMovementNetwork : MonoBehaviour
 {
-    private PlayerMovement _movement;
+    private float _lastSentYaw;
     private GameServerConnection _connection;
 
     private Vector3 _lastSentPosition;
@@ -12,16 +12,12 @@ public class PlayerMovementNetwork : MonoBehaviour
     [SerializeField] private float _sendInterval = 0.1f;
     [SerializeField] private float _positionThreshold = 0.05f;
 
-    private void Awake()
-    {
-        _movement = GetComponent<PlayerMovement>();
-    }
-
     public void OnSpawnReceived()
     {
         _spawnReceived = true;
 
         _lastSentPosition = transform.position;
+        _lastSentYaw = transform.eulerAngles.y;
         _sendTimer = 0f;
     }
 
@@ -48,17 +44,15 @@ public class PlayerMovementNetwork : MonoBehaviour
 
         Vector3 currentPosition = transform.position;
 
-        if (Vector3.Distance(
-                currentPosition,
-                _lastSentPosition) < _positionThreshold)
-        {
+        float yaw = transform.eulerAngles.y;
+        if (Vector3.Distance(currentPosition, _lastSentPosition) < _positionThreshold &&
+            Mathf.Abs(Mathf.DeltaAngle(_lastSentYaw, yaw)) < 0.1f)
             return;
+
+        if (_connection.SendPlayerMove(currentPosition, yaw))
+        {
+            _lastSentPosition = currentPosition;
+            _lastSentYaw = yaw;
         }
-
-        _lastSentPosition = currentPosition;
-
-        _connection.SendPlayerMove(
-            currentPosition,
-            transform.eulerAngles.y);
     }
 }

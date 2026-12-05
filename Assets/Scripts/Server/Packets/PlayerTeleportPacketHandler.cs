@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using UnityEngine;
 
 public static class PlayerTeleportPacketHandler
@@ -16,16 +16,16 @@ public static class PlayerTeleportPacketHandler
         if (parts.Length != 4)
             return;
 
-        if (!float.TryParse(
+        if (!PlayerPose.LegacyNumber(
                 parts[0],
                 out float x) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[1],
                 out float y) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[2],
                 out float z) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[3],
                 out float rotation))
         {

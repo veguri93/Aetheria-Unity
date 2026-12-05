@@ -38,31 +38,60 @@ internal sealed class GameplayChannel : IDisposable
         finally { writer.Release(); }
     }
 
+    // Movement is sampled repeatedly. If a write is in progress, let the next
+    // sample try again instead of queueing coordinates across a relocation.
+    internal bool TryWriteMovement(byte[] frame)
+    {
+        if (!Open || !writer.Wait(0)) return false;
+        _ = WriteMovementAsync(frame);
+        return true;
+    }
+
+    private async Task WriteMovementAsync(byte[] frame)
+    {
+        try { await stream.WriteAsync(frame, 0, frame.Length).ConfigureAwait(false); }
+        catch { Dispose(); } // Wake the existing receive loop on transport failure.
+        finally { writer.Release(); }
+    }
+
     internal async Task<List<ClientPacket>> EnterAsync(Task<ClientPacket> first, CancellationToken token)
     {
         await WriteAsync(token, new byte[] { 3, 0, 110, 0, 1 }).ConfigureAwait(false);
         var initial = new List<ClientPacket>();
         int buffered = 0;
         ClientPacket frame = await first.ConfigureAwait(false);
-        while (frame.Type != 111)
+        bool accepted = false;
+        while (true)
         {
-            ValidateGameplay(frame);
+            if (frame.Type == 111 && !accepted)
+            {
+                if (frame.Data.Length != 2 || frame.Data[0] != 1 || frame.Data[1] > 1)
+                    throw new InvalidDataException("Invalid world entry response.");
+                if (frame.Data[1] == 1) throw new LoginRejectedException("GameServer rejected world entry. Sign in again.");
+                await WriteAsync(token, new byte[] { 3, 0, 114, 0, (byte)'1' }).ConfigureAwait(false);
+                accepted = true;
+                frame = await Reader.ReadPacketAsync().ConfigureAwait(false);
+                continue;
+            }
+            ValidateGameplay(frame, accepted);
             // Include per-frame object overhead when bounding an unconfirmed snapshot.
             buffered += frame.Data.Length + 64;
             if (buffered > 64 * 1024 * 1024) throw new InvalidDataException("World snapshot exceeds the client buffer.");
             initial.Add(frame);
+            if (frame.Type == 115)
+            {
+                if (PlayerPose.Decode(frame.Data).Kind != PoseKind.Baseline)
+                    throw new InvalidDataException("Expected initial owner pose.");
+                return initial;
+            }
             frame = await Reader.ReadPacketAsync().ConfigureAwait(false);
         }
-        if (frame.Data.Length != 2 || frame.Data[0] != 1 || frame.Data[1] > 1)
-            throw new InvalidDataException("Invalid world entry response.");
-        if (frame.Data[1] == 1) throw new LoginRejectedException("GameServer rejected world entry. Sign in again.");
-        return initial;
     }
 
-    internal static void ValidateGameplay(ClientPacket packet)
+    internal static void ValidateGameplay(ClientPacket packet, bool poseEnabled)
     {
         // Packet 10 would invoke the legacy login handler and send Hello.
-        if (packet.Type <= 3 || packet.Type == 9 || packet.Type == 10 || packet.Type >= 104)
+        if (packet.Type <= 3 || packet.Type == 9 || packet.Type == 10 || (packet.Type >= 104 && !(poseEnabled && packet.Type == 115)))
             throw new InvalidDataException("Unexpected session-control packet on the gameplay stream.");
     }
 

@@ -16,6 +16,7 @@ public class GameServerConnection : MonoBehaviour
     private TcpClient connecting;
     private GameplayChannel channel;
     private bool secure;
+    private OwnerPoseState ownerPose;
     private bool ready;
     private readonly List<Behaviour> gatedControls = new List<Behaviour>();
     public bool IsConnected => ready && channel != null && channel.Open;
@@ -90,13 +91,14 @@ public class GameServerConnection : MonoBehaviour
         if (LocalPlayer.Instance == null || initial.Count(p => p.Type == 7) != 1)
             throw new InvalidDataException("Missing or ambiguous local player spawn.");
 
+        ownerPose = new OwnerPoseState();
         secure = true;
         channel = admitted;
         try
         {
             foreach (var packet in initial)
             {
-                ClientPacketHandler.Handle(packet);
+                DispatchGameplay(packet);
                 if (packet.Type == 7 && (LocalPlayer.Instance.PlayerId <= 0 || LocalPlayer.Instance.Name != selectedName))
                     throw new InvalidDataException("Could not initialize the selected player.");
             }
@@ -121,8 +123,8 @@ public class GameServerConnection : MonoBehaviour
             {
                 var packet = await active.Reader.ReadPacketAsync();
                 if (channel != active || !active.Open) return;
-                if (secure) GameplayChannel.ValidateGameplay(packet);
-                ClientPacketHandler.Handle(packet);
+                if (secure) GameplayChannel.ValidateGameplay(packet, true);
+                DispatchGameplay(packet);
             }
         }
         catch (Exception ex)
@@ -174,34 +176,37 @@ public class GameServerConnection : MonoBehaviour
         if (secure) ClearGameplayCaches();
     }
 
-    public async void SendPlayerMove(
-    Vector3 position,
-    float rotationY)
-{
-    try
+    private void DispatchGameplay(ClientPacket packet)
     {
-        if (!IsConnected)
+        if (secure && packet.Type == 115)
+        {
+            var pose = PlayerPose.Decode(packet.Data);
+            var local = LocalPlayer.Instance;
+            if (pose.SessionId == local.PlayerId)
+            {
+                if (ownerPose.Accept(pose))
+                    local.SetSpawnPosition(new Vector3(pose.X, pose.Y, pose.Z), pose.Yaw);
+            }
+            else if (pose.Kind == PoseKind.Teleport || pose.Kind == PoseKind.Respawn)
+                PlayerManager.Instance?.RelocatePlayer(pose);
+            else
+                throw new InvalidDataException("Owner pose has the wrong session ID.");
             return;
+        }
 
-        string data = string.Join(
-            "|",
-            position.x,
-            position.y,
-            position.z,
-            rotationY);
-
-        byte[] packet = BuildPacket(
-            6,
-            data);
-
-        await WriteAsync(packet);
+        if (secure && (packet.Type == 51 || packet.Type == 19))
+            ownerPose.BeginRelocation(packet.Type);
+        ClientPacketHandler.Handle(packet);
     }
-    catch (System.Exception ex)
+
+    public bool SendPlayerMove(Vector3 position, float yaw)
     {
-        Debug.LogError(
-            $"Failed to send player movement: {ex.Message}");
+        if (!IsConnected || (secure && !ownerPose.CanPublish)) return false;
+        if (!float.IsFinite(position.x) || !float.IsFinite(position.y) || !float.IsFinite(position.z) || !float.IsFinite(yaw))
+            return false;
+        string data = PlayerPose.Movement(secure ? ownerPose.Revision : null, position.x, position.y, position.z, yaw);
+        return channel.TryWriteMovement(BuildPacket((ushort)(secure ? 114 : 6), data));
     }
-}
     public async void SendChatMessage(
         ChatType type,
         string message)

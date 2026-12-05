@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using UnityEngine;
 
 public static class PlayerSpawnPacketHandler
@@ -32,16 +32,16 @@ public static class PlayerSpawnPacketHandler
         string title =
             parts[2];
 
-        if (!float.TryParse(
+        if (!PlayerPose.LegacyNumber(
                 parts[3],
                 out float x) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[4],
                 out float y) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[5],
                 out float z) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[6],
                 out float rotationY))
         {

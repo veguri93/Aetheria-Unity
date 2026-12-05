@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using UnityEngine;
 
 public static class PlayerMovePacketHandler
@@ -19,16 +19,16 @@ public static class PlayerMovePacketHandler
         if (!int.TryParse(
                 parts[0],
                 out int playerId) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[1],
                 out float x) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[2],
                 out float y) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[3],
                 out float z) ||
-            !float.TryParse(
+            !PlayerPose.LegacyNumber(
                 parts[4],
                 out float rotationY))
         {

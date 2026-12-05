@@ -131,6 +131,12 @@ public class PlayerManager : MonoBehaviour
             rotationY);
     }
 
+    internal void RelocatePlayer(PlayerPose pose)
+    {
+        if (_remotePlayers.TryGetValue(pose.SessionId, out var player))
+            player.Relocate(pose);
+    }
+
     public bool TryGetPlayerByName(
     string playerName,
     out RemotePlayer player)

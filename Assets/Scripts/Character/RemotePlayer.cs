@@ -31,7 +31,9 @@ public class RemotePlayer : MonoBehaviour, ITargetable
 
     private Animator _animator;
 
-    private float _lastMovementTime;
+    private float _lastMovementTime = float.NegativeInfinity;
+    private bool _hasFacing;
+    private ulong? _revision;
 
     [SerializeField]
     private float _moveSmoothSpeed = 12f;
@@ -95,17 +97,31 @@ public class RemotePlayer : MonoBehaviour, ITargetable
         Vector3 position,
         float rotationY)
     {
-        _targetPosition =
-            position;
+        if (!_hasFacing)
+        {
+            Snap(position, rotationY);
+            return;
+        }
+        _lastMovementTime = position != _targetPosition ? Time.time : float.NegativeInfinity;
+        _targetPosition = position;
+        _targetRotation = Quaternion.Euler(0, rotationY, 0);
+    }
 
-        _targetRotation =
-            Quaternion.Euler(
-                0f,
-                rotationY,
-                0f);
+    internal void Relocate(PlayerPose pose)
+    {
+        if (_revision.HasValue && pose.Revision <= _revision.Value) return;
+        _revision = pose.Revision;
+        Snap(new Vector3(pose.X, pose.Y, pose.Z), pose.Yaw);
+    }
 
-        _lastMovementTime =
-            Time.time;
+    private void Snap(Vector3 position, float yaw)
+    {
+        _hasFacing = true;
+        _targetPosition = position;
+        _targetRotation = Quaternion.Euler(0, yaw, 0);
+        transform.SetPositionAndRotation(_targetPosition, _targetRotation);
+        _lastMovementTime = float.NegativeInfinity;
+        SetMoving(false);
     }
 
     public void SetTitle(
