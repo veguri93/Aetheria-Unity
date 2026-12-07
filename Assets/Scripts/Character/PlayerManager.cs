@@ -76,6 +76,13 @@ public class PlayerManager : MonoBehaviour
         }
 }
 
+    internal void UpdatePlayerWeapon(int sessionId, int weaponTemplateId)
+    {
+        if (_remotePlayers.TryGetValue(sessionId, out RemotePlayer remote) &&
+            remote.TryGetComponent(out CharacterEquipmentVisual visual))
+            visual.SetWeaponTemplate(weaponTemplateId);
+    }
+
     public void UpdatePlayerGuild(int playerId, string guildName)
     {
         if (_remotePlayers.TryGetValue(playerId, out RemotePlayer player))

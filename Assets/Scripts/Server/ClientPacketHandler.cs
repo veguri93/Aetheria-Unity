@@ -272,6 +272,10 @@ public static class ClientPacketHandler
                 TradeWindowUI.Handle(packet);
                 break;
 
+            case 116:
+                PlayerWeaponAppearancePacketHandler.Handle(packet);
+                break;
+
             default:
                 Debug.LogWarning(
                     $"Unknown packet type: {packet.Type}");

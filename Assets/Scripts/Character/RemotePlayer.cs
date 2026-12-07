@@ -26,20 +26,24 @@ public class RemotePlayer : MonoBehaviour, ITargetable
     public string Name =>
         PlayerName;
 
-    private Vector3 _targetPosition;
-    private Quaternion _targetRotation;
+    // Render slightly behind the 10 Hz movement feed so ordinary frames have
+    // two received poses to interpolate between, including across small delays.
+    private const double PlaybackDelay = 0.15;
+    private struct Sample
+    {
+        public double Time;
+        public Vector3 Position;
+        public Quaternion Rotation;
+    }
+    private readonly System.Collections.Generic.Queue<Sample> _samples = new(8);
+    private Sample _previous;
+    private Sample _latest;
 
     private Animator _animator;
 
     private float _lastMovementTime = float.NegativeInfinity;
     private bool _hasFacing;
     private ulong? _revision;
-
-    [SerializeField]
-    private float _moveSmoothSpeed = 12f;
-
-    [SerializeField]
-    private float _rotationSmoothSpeed = 12f;
 
     [SerializeField]
     private float _movementTimeout = 0.2f;
@@ -54,11 +58,10 @@ public class RemotePlayer : MonoBehaviour, ITargetable
         PlayerName = playerName;
         Title = title;
         
-        _targetPosition =
-            transform.position;
-
-        _targetRotation =
-            transform.rotation;
+        _hasFacing = false;
+        _revision = null;
+        _samples.Clear();
+        _lastMovementTime = float.NegativeInfinity;
 
         _animator =
             GetComponentInChildren<Animator>();
@@ -74,17 +77,17 @@ public class RemotePlayer : MonoBehaviour, ITargetable
 
     private void Update()
     {
-        transform.position =
-            Vector3.Lerp(
-                transform.position,
-                _targetPosition,
-                _moveSmoothSpeed * Time.deltaTime);
+        if (!_hasFacing) return;
+        double playback = Time.unscaledTimeAsDouble - PlaybackDelay;
+        while (_samples.Count > 0 && _samples.Peek().Time <= playback)
+            _previous = _samples.Dequeue();
 
-        transform.rotation =
-            Quaternion.Slerp(
-                transform.rotation,
-                _targetRotation,
-                _rotationSmoothSpeed * Time.deltaTime);
+        Sample next = _samples.Count > 0 ? _samples.Peek() : _latest;
+        float t = next.Time > _previous.Time
+            ? Mathf.Clamp01((float)((playback - _previous.Time) / (next.Time - _previous.Time)))
+            : 1f;
+        transform.SetPositionAndRotation(Vector3.Lerp(_previous.Position, next.Position, t),
+            Quaternion.Slerp(_previous.Rotation, next.Rotation, t));
 
         bool isMoving =
             Time.time - _lastMovementTime <
@@ -102,9 +105,20 @@ public class RemotePlayer : MonoBehaviour, ITargetable
             Snap(position, rotationY);
             return;
         }
-        _lastMovementTime = position != _targetPosition ? Time.time : float.NegativeInfinity;
-        _targetPosition = position;
-        _targetRotation = Quaternion.Euler(0, rotationY, 0);
+        double now = Time.unscaledTimeAsDouble;
+        if (now - _latest.Time > 2 * PlaybackDelay)
+        {
+            // Resume from the held pose after an idle interval.
+            _samples.Clear();
+            _previous = _latest;
+            _previous.Time = now - PlaybackDelay;
+        }
+        else if (_latest.Time > _previous.Time && now > _latest.Time)
+        {
+            _samples.Enqueue(_latest);
+        }
+        _lastMovementTime = position != _latest.Position ? Time.time : float.NegativeInfinity;
+        _latest = new Sample { Time = now, Position = position, Rotation = Quaternion.Euler(0, rotationY, 0) };
     }
 
     internal void Relocate(PlayerPose pose)
@@ -117,9 +131,10 @@ public class RemotePlayer : MonoBehaviour, ITargetable
     private void Snap(Vector3 position, float yaw)
     {
         _hasFacing = true;
-        _targetPosition = position;
-        _targetRotation = Quaternion.Euler(0, yaw, 0);
-        transform.SetPositionAndRotation(_targetPosition, _targetRotation);
+        _samples.Clear();
+        _latest = new Sample { Time = Time.unscaledTimeAsDouble, Position = position, Rotation = Quaternion.Euler(0, yaw, 0) };
+        _previous = _latest;
+        transform.SetPositionAndRotation(position, _latest.Rotation);
         _lastMovementTime = float.NegativeInfinity;
         SetMoving(false);
     }

@@ -17,30 +17,33 @@ public class CharacterEquipmentVisual : MonoBehaviour
 
     public void Refresh()
     {
-        // Hide all weapon models first.
-        foreach (WeaponVisual weapon in _weapons)
-        {
-            if (weapon.Model != null)
-                weapon.Model.SetActive(false);
-        }
-
-        // Find the currently equipped weapon.
         foreach (ClientItemInstance item in ClientInventory.Items)
         {
-            if (!item.IsEquipped)
-                continue;
-
-            foreach (WeaponVisual weapon in _weapons)
+            if (item.IsEquipped && FindWeapon(item.ItemId) is GameObject equipped)
             {
-                if (weapon.ItemId != item.ItemId)
-                    continue;
-
-                if (weapon.Model == null)
-                    continue;
-
-                weapon.Model.SetActive(true);
+                ShowWeapon(equipped);
                 return;
             }
         }
+        ShowWeapon(null);
+    }
+
+    public void SetWeaponTemplate(int templateId) => ShowWeapon(FindWeapon(templateId));
+
+    private GameObject FindWeapon(int templateId)
+    {
+        if (templateId == 0) return null;
+        foreach (WeaponVisual weapon in _weapons)
+            if (weapon.ItemId == templateId && weapon.Model != null)
+                return weapon.Model;
+        return null;
+    }
+
+    private void ShowWeapon(GameObject selected)
+    {
+        foreach (WeaponVisual weapon in _weapons)
+            if (weapon.Model != null && weapon.Model != selected)
+                weapon.Model.SetActive(false);
+        if (selected != null) selected.SetActive(true);
     }
 }
