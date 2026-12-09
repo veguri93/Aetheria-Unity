@@ -84,7 +84,7 @@ public class GameServerConnection : MonoBehaviour
         component.enabled = false;
     }
 
-    internal void InstallSecure(GameplayChannel admitted, List<ClientPacket> initial, string selectedName)
+    internal void InstallSecure(GameplayChannel admitted, List<ClientPacket> initial, CharacterSummary selected)
     {
         if (!isActiveAndEnabled || channel != null || connecting != null || !admitted.Open)
             throw new InvalidOperationException("Gameplay connection is unavailable.");
@@ -96,10 +96,12 @@ public class GameServerConnection : MonoBehaviour
         channel = admitted;
         try
         {
+            if (CharacterEquipmentVisual.IsMaleDwarf(selected.Race, selected.Gender))
+                LocalPlayer.Instance.GetComponent<CharacterEquipmentVisual>().UseMaleDwarf();
             foreach (var packet in initial)
             {
                 DispatchGameplay(packet);
-                if (packet.Type == 7 && (LocalPlayer.Instance.PlayerId <= 0 || LocalPlayer.Instance.Name != selectedName))
+                if (packet.Type == 7 && (LocalPlayer.Instance.PlayerId <= 0 || LocalPlayer.Instance.Name != selected.Name))
                     throw new InvalidDataException("Could not initialize the selected player.");
             }
             ready = true;

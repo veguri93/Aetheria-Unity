@@ -40,6 +40,7 @@ public class RemotePlayer : MonoBehaviour, ITargetable
     private Sample _latest;
 
     private Animator _animator;
+    internal void BindAnimator(Animator animator) => _animator = animator;
 
     private float _lastMovementTime = float.NegativeInfinity;
     private bool _hasFacing;

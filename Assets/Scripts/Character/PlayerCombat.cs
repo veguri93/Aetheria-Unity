@@ -7,6 +7,7 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] private float _attackDelay = 1f;
     private PlayerMovement _movement;
     private Animator _animator;
+    internal void BindAnimator(Animator animator) => _animator = animator;
     private Monster _target;
     private bool _isAutoAttacking, _isAttackLocked, _stopRequested, _hasQueuedMovement;
     private Vector3 _queuedDestination, _lastAttackDestination;

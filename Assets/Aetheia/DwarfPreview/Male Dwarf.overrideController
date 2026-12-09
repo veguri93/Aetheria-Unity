@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Male Dwarf
+  m_Controller: {fileID: 9100000, guid: 3aed612bd6842b145b3676eebca221e4, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: -203655887218126122, guid: 1a815c00bfec02d41b7c3ee31079edfb, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: 601524e2eca326d448ebbc8c543347be, type: 2}
+  - m_OriginalClip: {fileID: -203655887218126122, guid: 664375422971a654d9983dce35eeff54, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: 233356ed398db1f48951d1973451aa6e, type: 2}
+  - m_OriginalClip: {fileID: -203655887218126122, guid: 2c68d5cb4c744ce4e8090984ec175cf4, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: 37756f6394a411544afaacaf32428511, type: 2}
+  - m_OriginalClip: {fileID: -203655887218126122, guid: 7a2071197595ed44f814c535509109a8, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: 2e09368a3fdec414b9cef428f2485795, type: 2}

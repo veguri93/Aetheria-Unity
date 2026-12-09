@@ -44,6 +44,7 @@ public sealed class CharacterSelectionPreview : MonoBehaviour, IDragHandler
     private GameObject Resolve(string race, string gender, int classId)
     {
         GameObject fallback = Matches(race, "Human") && Matches(gender, "Male") ? humanMale : null;
+        if (CharacterEquipmentVisual.IsMaleDwarf(race, gender)) fallback = CharacterEquipmentVisual.MaleDwarfPrefab;
         if (variants != null)
             foreach (var entry in variants)
             {

@@ -6,6 +6,7 @@ public class PlayerMovement : MonoBehaviour
 {
     private CharacterController _controller;
     private Animator _animator;
+    internal void BindAnimator(Animator animator) => _animator = animator;
 
     [Header("Movement")]
     [SerializeField] private float _moveSpeed = 5f;

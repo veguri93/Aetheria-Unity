@@ -454,7 +454,7 @@ public class LoginManager : MonoBehaviour
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);
             deadline.Token.ThrowIfCancellationRequested();
-            gameplay.InstallSecure(channel, initial, character.Name);
+            gameplay.InstallSecure(channel, initial, character);
             transferred = true;
             admittedSession = null;
             OnLoginSuccessful();

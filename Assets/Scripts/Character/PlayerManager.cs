@@ -76,6 +76,12 @@ public class PlayerManager : MonoBehaviour
         }
 }
 
+    internal void ShowMaleDwarf(int sessionId)
+    {
+        if (_remotePlayers.TryGetValue(sessionId, out var remote))
+            remote.GetComponent<CharacterEquipmentVisual>().UseMaleDwarf();
+    }
+
     internal void UpdatePlayerWeapon(int sessionId, int weaponTemplateId)
     {
         if (_remotePlayers.TryGetValue(sessionId, out RemotePlayer remote) &&

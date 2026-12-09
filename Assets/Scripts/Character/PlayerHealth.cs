@@ -7,6 +7,7 @@ public class PlayerHealth : MonoBehaviour
 
     private int _currentHp;
     private Animator _animator;
+    internal void BindAnimator(Animator animator) => _animator = animator;
 
     private bool _isDead;
 
