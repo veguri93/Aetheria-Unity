@@ -93,6 +93,7 @@ public static class ClientPacketHandler
             case 24:
                 InventorySnapshotPacketHandler.Handle(
                     packet);
+                WarehouseWindow.InventorySnapshot();
                 break;
 
             case 25:
@@ -274,6 +275,11 @@ public static class ClientPacketHandler
 
             case 116:
                 PlayerWeaponAppearancePacketHandler.Handle(packet);
+                break;
+
+            case 117:
+            case 120:
+                WarehouseWindow.Receive(packet);
                 break;
 
             default:

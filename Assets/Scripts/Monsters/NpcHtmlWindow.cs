@@ -79,7 +79,12 @@ public class NpcHtmlWindow : MonoBehaviour
         if (!Initialize()) return;
         if (p.Length != 9 || p[4] != _requestId || p[0] != _npcObjectId.ToString()) { Trace("Ignored stale/mismatched response"); return; }
         if (p[8] != "page" && p[3] != _token) return;
-        if (p[8] == "close") { Hide(); return; }
+        if (p[8] == "close")
+        {
+            WarehouseWindow.CancelOpening(_npcObjectId, serverClosed: true);
+            Hide();
+            return;
+        }
         if (p[8] == "guild")
         {
             int npcId = _npcObjectId;
@@ -87,7 +92,13 @@ public class NpcHtmlWindow : MonoBehaviour
             GuildCreateWindow.Instance?.Show(npcId);
             return;
         }
-        if (p[8] == "error") { Status(html); _waiting = false; return; }
+        if (p[8] == "error")
+        {
+            WarehouseWindow.CancelOpening(_npcObjectId);
+            Status(html);
+            _waiting = false;
+            return;
+        }
         _token = p[3];
         _npcTemplateId = int.Parse(p[1]);
         _npc = FindObjectsByType<Npc>().FirstOrDefault(n => n.ObjectId == _npcObjectId);
@@ -151,6 +162,12 @@ public class NpcHtmlWindow : MonoBehaviour
     {
         if (_waiting || token != _token || !ValidNpc()) return;
         if (action == "close" || action == "close 0") { Hide(); return; }
+        if ((action == "warehouse 1" || action == "warehouse 2") &&
+            !WarehouseWindow.Begin(_npcObjectId, action == "warehouse 1" ? WarehouseSession.Deposit : WarehouseSession.Withdraw))
+        {
+            Status("Warehouse unavailable or a transfer is still pending.");
+            return;
+        }
         _waiting = true;
         _sentAt = Time.unscaledTime;
         Status("Waiting for the server…");
@@ -171,6 +188,7 @@ public class NpcHtmlWindow : MonoBehaviour
     }
     public void Hide()
     {
+        WarehouseWindow.CancelOpening(_npcObjectId);
         if (_token.Length > 0) GameServerConnection.Instance?.SendNpcDialogueAction(_npcObjectId, _token, "close");
         _token = _requestId = "";
         _npcObjectId = _npcTemplateId = 0;

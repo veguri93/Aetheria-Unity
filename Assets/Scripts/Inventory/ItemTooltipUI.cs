@@ -57,13 +57,19 @@ public class ItemTooltipUI : MonoBehaviour
         ItemVisualDefinition definition,
         RectTransform itemRect)
     {
+        ClientInventory.TryGetItemByItemId(definition.ItemId, out var item);
+        Show(definition, itemRect, item);
+    }
+
+    // Storage snapshots have no combat stats. Never borrow them from a
+    // different inventory instance that happens to share the template.
+    public void Show(ItemVisualDefinition definition, RectTransform itemRect, ClientItemInstance item)
+    {
         if (InventoryUI.ItemInteractionDialogOpen || InventoryItemContextMenu.IsOpen) return;
         itemNameText.text =
             definition.ItemName;
 
-        if (ClientInventory.TryGetItemByItemId(
-                definition.ItemId,
-                out ClientItemInstance item))
+        if (item != null)
         {
             itemTypeText.text =
                 string.IsNullOrEmpty(item.DisplayType)

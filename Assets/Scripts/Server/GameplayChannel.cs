@@ -91,7 +91,9 @@ internal sealed class GameplayChannel : IDisposable
     internal static void ValidateGameplay(ClientPacket packet, bool poseEnabled)
     {
         // Packet 10 would invoke the legacy login handler and send Hello.
-        if (packet.Type <= 3 || packet.Type == 9 || packet.Type == 10 || (packet.Type >= 104 && packet.Type != 116 && !(poseEnabled && packet.Type == 115)))
+        bool gameplayExtension = packet.Type == 116 ||
+            (poseEnabled && (packet.Type == 115 || packet.Type == 117 || packet.Type == 120));
+        if (packet.Type <= 3 || packet.Type == 9 || packet.Type == 10 || (packet.Type >= 104 && !gameplayExtension))
             throw new InvalidDataException("Unexpected session-control packet on the gameplay stream.");
     }
 

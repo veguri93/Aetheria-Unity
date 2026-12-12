@@ -11,5 +11,6 @@
     Guard = 6,
     QuestNpc = 7,
     Citizen = 8,
-    GuildMaster = 9
+    GuildMaster = 9,
+    WarehouseKeeper = 10
 }

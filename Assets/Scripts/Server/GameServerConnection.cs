@@ -145,6 +145,7 @@ public class GameServerConnection : MonoBehaviour
         channel = null;
         ready = false;
         active.Dispose();
+        WarehouseWindow.Disconnect();
         NpcHtmlWindow.Instance?.Hide();
         MerchantPurchaseState.Disconnected();
         TradeWindowUI.Instance?.Disconnected();
@@ -169,6 +170,7 @@ public class GameServerConnection : MonoBehaviour
 
     private void OnDisable()
     {
+        if (Instance == this) WarehouseWindow.Disconnect();
         var active = channel;
         channel = null;
         ready = false;
@@ -180,6 +182,8 @@ public class GameServerConnection : MonoBehaviour
 
     private void DispatchGameplay(ClientPacket packet)
     {
+        if (packet.Type == 51 || packet.Type == 19 || packet.Type == 18)
+            WarehouseWindow.LeaveInteraction();
         if (secure && packet.Type == 115)
         {
             var pose = PlayerPose.Decode(packet.Data);
@@ -1441,6 +1445,22 @@ public class GameServerConnection : MonoBehaviour
             Debug.LogError(
                 $"Failed to send quest complete request: " +
                 $"{ex.Message}");
+        }
+    }
+
+    internal async void SendWarehouse(ushort type, string payload)
+    {
+        if (!IsConnected || (type != 118 && type != 119 && type != 121)) return;
+        var active = channel;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var abort = timeout.Token.Register(active.Dispose);
+        try
+        {
+            await active.WriteAsync(timeout.Token, BuildPacket(type, payload));
+        }
+        catch (Exception)
+        {
+            EndConnection(active, "Warehouse connection lost. Sign in again to verify your items.");
         }
     }
 
