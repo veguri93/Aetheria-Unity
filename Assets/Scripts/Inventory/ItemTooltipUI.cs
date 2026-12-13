@@ -38,12 +38,17 @@ public class ItemTooltipUI : MonoBehaviour
     private RectTransform separatorBottom;
 
 
+    private Color normalDescription;
+    private bool normalRichText;
+
     private void Awake()
     {
         // The scene has both a Systems host and a component on the shared root.
         // A late duplicate must not hide the first tooltip while it is opening.
         if (Instance != null && Instance != this) { enabled = false; return; }
         Instance = this;
+        normalDescription = descriptionText.color;
+        normalRichText = itemNameText.richText;
         foreach (var graphic in tooltipRoot.GetComponentsInChildren<Graphic>(true))
             graphic.raycastTarget = false;
         var group = tooltipRoot.GetComponent<CanvasGroup>();
@@ -66,13 +71,16 @@ public class ItemTooltipUI : MonoBehaviour
     public void Show(ItemVisualDefinition definition, RectTransform itemRect, ClientItemInstance item)
     {
         if (InventoryUI.ItemInteractionDialogOpen || InventoryItemContextMenu.IsOpen) return;
-        itemNameText.text =
-            definition.ItemName;
+        var potion = GameServerConnection.Potions?.Find(definition.ItemId);
+        bool potionItem = PotionSlotFeedback.IsPotion(definition.ItemId);
+        itemNameText.richText = !potionItem && normalRichText;
+        descriptionText.color = potionItem ? new Color(.91f,.86f,.73f) : normalDescription;
+        itemNameText.text = potion?.Name ?? definition.ItemName;
 
         if (item != null)
         {
             itemTypeText.text =
-                string.IsNullOrEmpty(item.DisplayType)
+                PotionSlotFeedback.IsPotion(definition.ItemId) || string.IsNullOrEmpty(item.DisplayType)
                     ? definition.Type
                     : item.DisplayType;
 
@@ -118,8 +126,10 @@ public class ItemTooltipUI : MonoBehaviour
             statsText.gameObject.SetActive(false);
         }
 
-        descriptionText.text =
-            definition.Description;
+        if (potionItem) itemTypeText.text = "Potion";
+        descriptionText.text = potionItem
+            ? potion?.Description ?? "Potion details unavailable."
+            : definition.Description;
 
         UpdateLayout();
 
@@ -225,6 +235,8 @@ public class ItemTooltipUI : MonoBehaviour
         // Skills remain immediate and cannot race a pending inventory hover.
         InventoryUI.InterruptTooltips();
         if (InventoryItemContextMenu.IsOpen) return;
+        itemNameText.richText = normalRichText;
+        descriptionText.color = normalDescription;
         itemNameText.text =
             skill.DisplayName;
 

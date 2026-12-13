@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -23,6 +23,7 @@ public class InventorySlotUI :
     private TMP_Text quantityText;
 
     private ClientItemInstance item;
+    private PotionSlotFeedback potionFeedback;
 
     [SerializeField] private InventorySelectionGlow selectionGlow;
 
@@ -133,16 +134,25 @@ public class InventorySlotUI :
         itemIcon.gameObject.SetActive(
             icon != null);
 
+        bool potion = PotionSlotFeedback.IsPotion(item.ItemId);
+        if (potion)
+        {
+            if (!potionFeedback) potionFeedback = itemIcon.gameObject.AddComponent<PotionSlotFeedback>();
+            potionFeedback.Bind(item.ItemId);
+        }
+        else if (potionFeedback) potionFeedback.enabled = false;
+
         quantityText.text =
             item.Quantity > 999
                 ? "999+"
-                : item.Quantity > 1
+                : potion || item.Quantity > 1
                     ? item.Quantity.ToString()
                     : string.Empty;
     }
 
     public void Clear()
     {
+        if (potionFeedback) potionFeedback.enabled = false;
         CancelDrag();
         inventoryUI?.CancelItemHover(this);
         SetSelected(false);
@@ -214,7 +224,8 @@ public class InventorySlotUI :
 
         inventoryUI?.SelectItem(item);
 
-        if (eventData.clickCount < 2)
+        // A third click in the same sequence can land on a replacement stack.
+        if (eventData.clickCount < 2 || (eventData.clickCount > 2 && PotionSlotFeedback.IsPotion(item.ItemId)))
             return;
 
         InventoryUI.UseItem(item.ObjectId);

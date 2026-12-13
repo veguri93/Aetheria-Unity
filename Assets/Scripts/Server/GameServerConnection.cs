@@ -20,6 +20,8 @@ public class GameServerConnection : MonoBehaviour
     private bool ready;
     private readonly List<Behaviour> gatedControls = new List<Behaviour>();
     public bool IsConnected => ready && channel != null && channel.Open;
+    internal static PotionSession Potions => Instance != null && Instance.channel?.Open == true
+        ? Instance.channel.Potions : null;
 
     private Task WriteAsync(byte[] frame) => channel.WriteAsync(CancellationToken.None, frame);
     public async void SendNpcDialogueAction(int npcId, string token, string action)
@@ -125,7 +127,7 @@ public class GameServerConnection : MonoBehaviour
             {
                 var packet = await active.Reader.ReadPacketAsync();
                 if (channel != active || !active.Open) return;
-                if (secure) GameplayChannel.ValidateGameplay(packet, true);
+                if (secure) GameplayChannel.ValidateGameplay(packet, true, active.Potions != null);
                 DispatchGameplay(packet);
             }
         }
@@ -182,6 +184,14 @@ public class GameServerConnection : MonoBehaviour
 
     private void DispatchGameplay(ClientPacket packet)
     {
+        if (packet.Type >= 122 && packet.Type <= 125)
+        {
+            if (channel.Potions == null || packet.Type < 124)
+                throw new InvalidDataException("Unexpected potion packet.");
+            channel.Potions.Apply(packet);
+            if (packet.Type == 125) PotionActivationBar.Show(this, channel.Potions);
+            return;
+        }
         if (packet.Type == 51 || packet.Type == 19 || packet.Type == 18)
             WarehouseWindow.LeaveInteraction();
         if (secure && packet.Type == 115)
@@ -381,6 +391,7 @@ public class GameServerConnection : MonoBehaviour
         int objectId,
         EquipmentSlot targetSlot = EquipmentSlot.None)
     {
+        var active = channel;
         try
         {
             if (!IsConnected)
@@ -390,7 +401,10 @@ public class GameServerConnection : MonoBehaviour
 
             if (targetSlot == EquipmentSlot.None)
             {
-                // Normal double-click / shortcut use.
+                // Inventory and shortcuts submit the same instance ID. Reserve before yielding.
+                if (active.Potions != null && (active.Potions.Uncertain ||
+                    (ClientInventory.TryGetItem(objectId, out var item) &&
+                     !active.Potions.Reserve(objectId, item.ItemId)))) return;
                 data =
                     objectId.ToString();
             }
@@ -416,7 +430,9 @@ public class GameServerConnection : MonoBehaviour
         {
             Debug.LogError(
                 $"Failed to send item action request: {ex.Message}");
+            return;
         }
+
     }
     public async void SendUnequipItemRequest(
     int objectId)

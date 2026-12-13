@@ -21,24 +21,12 @@ public class ClientPacketReader
             0);
 
         if (length < 2) throw new InvalidDataException("Invalid gameplay frame length.");
-        byte[] packetBuffer = new byte[length];
-
-        await ReadExactlyAsync(
-            packetBuffer,
-            length).ConfigureAwait(false);
-
-        ushort packetType = System.BitConverter.ToUInt16(
-            packetBuffer,
-            0);
-
+        await ReadExactlyAsync(lengthBuffer, 2).ConfigureAwait(false);
+        ushort packetType = System.BitConverter.ToUInt16(lengthBuffer, 0);
+        if (packetType >= 122 && packetType <= 125 && (length < 3 || length > 4096))
+            throw new InvalidDataException("Invalid potion frame length.");
         byte[] data = new byte[length - 2];
-
-        System.Array.Copy(
-            packetBuffer,
-            2,
-            data,
-            0,
-            length - 2);
+        await ReadExactlyAsync(data, data.Length).ConfigureAwait(false);
 
         return new ClientPacket(
             packetType,

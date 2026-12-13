@@ -16,7 +16,7 @@ MonoBehaviour:
     itemId: 2002
     itemName: Mana Potion
     type: Potion
-    description: Restores mana.
+    description: "Potion details unavailable."
     icon: {fileID: 21300000, guid: fcd1198023b10054db77d9d96cc62083, type: 3}
     prefab: {fileID: 0}
     groundPosition: {x: 0, y: 0, z: 0}

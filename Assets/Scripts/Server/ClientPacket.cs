@@ -1,5 +1,6 @@
 public class ClientPacket
 {
+    internal double ReceivedAt { get; } = PotionSession.Now;
     public ushort Type { get; }
     public byte[] Data { get; }
 

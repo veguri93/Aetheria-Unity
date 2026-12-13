@@ -1,4 +1,4 @@
-﻿
+
 using System.Text;
 using UnityEngine;
 
@@ -45,6 +45,9 @@ public static class SystemMessagePacketHandler
                     $"${i}",
                     parts[i]);
         }
+
+        if (messageId == 61 && GameServerConnection.Potions is PotionSession potions)
+            text = potions.FormatMessage(text);
 
         // Pass the original message ID so ChatManager
         // can select the appropriate category color.

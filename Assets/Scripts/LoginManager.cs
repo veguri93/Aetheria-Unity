@@ -16,6 +16,8 @@ public class LoginManager : MonoBehaviour
     [SerializeField] private bool useLegacyGameServerLogin;
     [Tooltip("GameServer player TLS public certificate in DER format, imported as a .bytes TextAsset.")]
     [SerializeField] private TextAsset gameServerPlayerCertificate;
+    [SerializeField, Tooltip("Disable only when connecting to pre-122 GameServers.")]
+    private bool potionSync = true;
     public bool UseLegacyGameServerLogin => useLegacyGameServerLogin;
 
     private Button loginButton;
@@ -363,9 +365,12 @@ public class LoginManager : MonoBehaviour
             var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);
+            int requests = 1; // Initial 106. Keep space for selection and the entry handshake.
             ShowCharacters(characters);
             while (admittedSession == session)
             {
+                if (requests + (potionSync ? 3 : 2) > 32)
+                    throw new LoginRejectedException("Character request limit reached. Please sign in again.");
                 var choice = new TaskCompletionSource<(CharacterSummary selection, CharacterDraft draft)>(
                     TaskCreationOptions.RunContinuationsAsynchronously);
                 characterChoice = choice;
@@ -374,6 +379,7 @@ public class LoginManager : MonoBehaviour
                 if (admittedSession != session) return;
                 characterChoice = null;
                 var (selection, draft) = await choice.Task;
+                requests += draft != null && result == 0 ? 2 : 1;
                 if (draft != null)
                 {
                     if (result == 0)
@@ -450,7 +456,7 @@ public class LoginManager : MonoBehaviour
             }
             await request.Task;
             deadline.CancelAfter(TimeSpan.FromSeconds(30));
-            var initial = await channel.EnterAsync(first, deadline.Token);
+            var initial = await channel.EnterAsync(first, deadline.Token, potionSync);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);
             deadline.Token.ThrowIfCancellationRequested();

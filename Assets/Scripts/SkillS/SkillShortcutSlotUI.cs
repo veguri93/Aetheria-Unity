@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -23,6 +23,7 @@ public class SkillShortcutSlotUI :
     [SerializeField]
     private Outline toggleActiveOutline;
     private int slotNumber;
+    private PotionSlotFeedback potionFeedback;
 
     private ShortcutType shortcutType =
         ShortcutType.None;
@@ -216,6 +217,13 @@ public class SkillShortcutSlotUI :
         SetIcon(
             sprite);
 
+        if (type == ShortcutType.Item && icon && PotionSlotFeedback.IsPotion(id))
+        {
+            if (!potionFeedback) potionFeedback = icon.gameObject.AddComponent<PotionSlotFeedback>();
+            potionFeedback.Bind(id, true);
+        }
+        else if (potionFeedback) potionFeedback.enabled = false;
+
         if (cooldownOverlay != null)
         {
             if (type == ShortcutType.Skill)
@@ -242,6 +250,7 @@ public class SkillShortcutSlotUI :
 
     public void ClearShortcut()
     {
+        if (potionFeedback) potionFeedback.enabled = false;
         shortcutType =
             ShortcutType.None;
 
