@@ -52,6 +52,12 @@ public static class PlayerDamagePacketHandler
             currentHp,
             maxHp);
 
+        // Packet 16 is victim-only. Play one confirmed strike without starting a local attack loop.
+        if (damage > 0 && MonsterManager.Instance != null &&
+            MonsterManager.Instance.TryGetMonster(objectId, out var source) &&
+            source != null && source.TemplateId == templateId)
+            source.ShowServerAttack();
+
         string npcName =
             "Unknown NPC";
 

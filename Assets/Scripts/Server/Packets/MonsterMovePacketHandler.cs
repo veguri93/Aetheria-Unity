@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 using UnityEngine;
 
 public static class MonsterMovePacketHandler
@@ -21,19 +22,26 @@ public static class MonsterMovePacketHandler
                 out int objectId) ||
             !float.TryParse(
                 parts[1],
+                NumberStyles.Float, CultureInfo.InvariantCulture,
                 out float x) ||
             !float.TryParse(
                 parts[2],
+                NumberStyles.Float, CultureInfo.InvariantCulture,
                 out float y) ||
             !float.TryParse(
                 parts[3],
+                NumberStyles.Float, CultureInfo.InvariantCulture,
                 out float z) ||
             !float.TryParse(
                 parts[4],
+                NumberStyles.Float, CultureInfo.InvariantCulture,
                 out float rotation))
         {
             return;
         }
+
+        if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || !float.IsFinite(rotation))
+            return;
 
         if (MonsterManager.Instance == null)
             return;

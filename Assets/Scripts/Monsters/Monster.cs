@@ -63,7 +63,7 @@ public class Monster : MonoBehaviour, ITargetable
         _serverTargetRotation =
             transform.rotation;
 
-        
+
 
         if (_healthBar != null)
         {
@@ -98,7 +98,7 @@ public class Monster : MonoBehaviour, ITargetable
                 -_rotationSmoothing *
                 Time.deltaTime);
 
-        
+
         transform.SetPositionAndRotation(
 Vector3.Lerp(
                 transform.position,
@@ -115,7 +115,7 @@ Quaternion.Slerp(
 
         if (remainingDistance <= 0.02f)
         {
-            
+
             transform.SetPositionAndRotation(
 _serverTargetPosition,
 _serverTargetRotation);
@@ -134,6 +134,7 @@ _serverTargetRotation);
         Vector3 position,
         float rotation)
     {
+        if (_isDead || !isActiveAndEnabled) return;
         _serverTargetPosition =
             position;
 
@@ -148,16 +149,16 @@ _serverTargetRotation);
 
         if (_ai != null)
         {
-            _ai.SetServerRunning(
-                true);
+            _ai.SetServerRunning((position - transform.position).sqrMagnitude > 0.0004f);
         }
     }
 
     public void SetObjectId(
         int objectId)
     {
-        _objectId =
-            objectId;
+        _objectId = objectId;
+        _ai = GetComponent<MonsterAI>();
+        _ai?.ResetServerMotion();
     }
 
 
@@ -217,12 +218,6 @@ _serverTargetRotation);
             Die();
         }
 
-        if (_ai != null &&
-            LocalPlayer.Instance != null)
-        {
-            _ai.SetAggro(
-                LocalPlayer.Instance);
-        }
     }
 
     public void SetServerHealth(
@@ -230,7 +225,7 @@ _serverTargetRotation);
         int maxHp)
     {
         bool firstSnapshot = !HasServerHealth;
-        int previousHp = _currentHp;
+        if (_isDead || !isActiveAndEnabled) return;
         _maxHp = Mathf.Max(1, maxHp);
         _currentHp = Mathf.Clamp(currentHp, 0, _maxHp);
         HasServerHealth = true;
@@ -249,22 +244,26 @@ _serverTargetRotation);
             return;
         }
 
-        // A spawn/selection snapshot must not provoke an otherwise idle monster.
-        if (!firstSnapshot && _currentHp < previousHp && _ai != null &&
-            LocalPlayer.Instance != null)
-        {
-            _ai.SetAggro(LocalPlayer.Instance);
-        }
+
+    }
+
+    internal void ShowServerAttack()
+    {
+        if (!_isDead && isActiveAndEnabled) _ai?.ShowServerAttack();
     }
 
     private void OnDisable()
     {
+        _hasServerMovementTarget = false;
+        _ai?.ResetServerMotion();
         if (TargetManager.Instance && ReferenceEquals(TargetManager.Instance.CurrentTarget, this))
             TargetManager.Instance.ClearTarget(false);
     }
 
     private void Die()
     {
+        if (_isDead) return;
+        _ai?.ResetServerMotion();
         LocalPlayer.Instance?.GetComponent<PlayerCombat>()?.OnTargetUnavailable(this);
         _isDead =
             true;
@@ -291,7 +290,7 @@ _serverTargetRotation);
         gameObject.SetActive(
             true);
 
-        
+
         transform.SetPositionAndRotation(
 position,
 Quaternion.Euler(
@@ -348,16 +347,7 @@ Quaternion.Euler(
             TargetManager.Instance.ClearTarget(false);
         }
 
-        PlayerCombat combat =
-            LocalPlayer.Instance?
-                .GetComponent<PlayerCombat>();
-
-        if (combat != null)
-        {
-            combat.OnTargetUnavailable(this);
-        }
-
-        gameObject.SetActive(
-            false);
+        _ai?.ResetServerMotion();
+        gameObject.SetActive(false);
     }
 }

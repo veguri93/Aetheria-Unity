@@ -52,7 +52,8 @@ public class MonsterAI : MonoBehaviour
 
     private void Update()
     {
-        if (_monster.IsDead)
+        // Network actors are positioned by packet 38. Never patrol or infer targets.
+        if (_monster.IsDead || _monster.ObjectId != 0)
             return;
 
         if (_aggroTarget != null)
@@ -154,6 +155,24 @@ public class MonsterAI : MonoBehaviour
         SetRunning(
             running);
     }
+    internal void ShowServerAttack()
+    {
+        if (!isActiveAndEnabled || _monster.IsDead || _monster.ObjectId == 0) return;
+        _aggroTarget = null;
+        Attack();
+    }
+
+    internal void ResetServerMotion()
+    {
+        _aggroTarget = null;
+        _isAttacking = false;
+        _isWalking = false;
+        if (_animator == null || !_animator.isActiveAndEnabled) return;
+        _animator.ResetTrigger("Attack");
+        SetWalking(false);
+        SetRunning(false);
+    }
+
     private void Attack()
     {
         if (_isAttacking)
@@ -274,7 +293,7 @@ public class MonsterAI : MonoBehaviour
     public void SetAggro(
         LocalPlayer player)
     {
-        if (_monster.IsDead)
+        if (_monster.IsDead || _monster.ObjectId != 0)
             return;
 
         if (player == null)
@@ -297,13 +316,7 @@ public class MonsterAI : MonoBehaviour
 
     public void ResetAfterRespawn()
     {
-        _aggroTarget = null;
-        _isAttacking = false;
-        _isWalking = false;
-
-        SetWalking(false);
-        SetRunning(false);
-
+        ResetServerMotion();
         _waitTimer =
             Random.Range(
                 _minWaitTime,
