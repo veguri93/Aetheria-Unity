@@ -158,8 +158,10 @@ public class MonsterAI : MonoBehaviour
     internal void ShowServerAttack()
     {
         if (!isActiveAndEnabled || _monster.IsDead || _monster.ObjectId == 0) return;
-        _aggroTarget = null;
-        Attack();
+        // One event per swing. Network monsters never depend on a local
+        // attack-state exit callback or turn away from packet 38's yaw.
+        if (_animator && _animator.isActiveAndEnabled)
+            _animator.SetTrigger("Attack");
     }
 
     internal void ResetServerMotion()

@@ -18,6 +18,8 @@ public class LoginManager : MonoBehaviour
     [SerializeField] private TextAsset gameServerPlayerCertificate;
     [SerializeField, Tooltip("Disable only when connecting to pre-122 GameServers.")]
     private bool potionSync = true;
+    [SerializeField, Tooltip("Requires GameServer support for 126 and 130. Disable for older servers.")]
+    private bool monsterSync = true;
     public bool UseLegacyGameServerLogin => useLegacyGameServerLogin;
 
     private Button loginButton;
@@ -362,24 +364,24 @@ public class LoginManager : MonoBehaviour
         using var cancelSocket = deadline.Token.Register(session.Dispose);
         try
         {
-            var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token);
+            var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync));
+            var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token, budget);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);
-            int requests = 1; // Initial 106. Keep space for selection and the entry handshake.
             ShowCharacters(characters);
             while (admittedSession == session)
             {
-                if (requests + (potionSync ? 3 : 2) > 32)
+                if (!budget.CanSelect || (!budget.CanCreate && roster.Length == 0))
                     throw new LoginRejectedException("Character request limit reached. Please sign in again.");
+                if (createCharacterButton) createCharacterButton.interactable = budget.CanCreate;
                 var choice = new TaskCompletionSource<(CharacterSummary selection, CharacterDraft draft)>(
                     TaskCreationOptions.RunContinuationsAsynchronously);
                 characterChoice = choice;
                 var (result, refreshed) = await SecureCharacterClient.RunTurnAsync(
-                    session.Stream, choice.Task, deadline, session.Dispose);
+                    session.Stream, choice.Task, deadline, session.Dispose, budget);
                 if (admittedSession != session) return;
                 characterChoice = null;
                 var (selection, draft) = await choice.Task;
-                requests += draft != null && result == 0 ? 2 : 1;
                 if (draft != null)
                 {
                     if (result == 0)
@@ -393,20 +395,24 @@ public class LoginManager : MonoBehaviour
                     {
                         string failure = SecureCharacterClient.CreationFailure(result);
                         if (result == 8) throw new LoginRejectedException(failure);
-                        creationForm.interactable = true;
+                        if (!budget.CanCreate)
+                        {
+                            ShowCharacters(roster);
+                            failure += " Sign in again to create another character.";
+                        }
+                        else creationForm.interactable = true;
                         selectionStatus.text = failure;
                     }
                 }
                 else if (result == 0)
                 {
-                    await OfferWorldEntry(session, selection, deadline);
+                    await OfferWorldEntry(session, selection, deadline, budget.Capabilities);
                     return;
                 }
                 else
                 {
                     selectionStatus.text = "GameServer declined this character. Choose again.";
                     enterButton.interactable = true;
-                    createCharacterButton.interactable = true;
                 }
             }
         }
@@ -424,7 +430,8 @@ public class LoginManager : MonoBehaviour
         }
     }
 
-    private async Task OfferWorldEntry(SecureTlsConnection session, CharacterSummary character, CancellationTokenSource deadline)
+    private async Task OfferWorldEntry(SecureTlsConnection session, CharacterSummary character, CancellationTokenSource deadline,
+        EntryCapabilities capabilities)
     {
         var gameplay = GameServerConnection.Instance;
         if (gameplay == null) throw new InvalidOperationException("Missing gameplay connection.");
@@ -435,7 +442,7 @@ public class LoginManager : MonoBehaviour
         enterButton.onClick.RemoveAllListeners();
         enterButton.onClick.AddListener(() =>
         {
-            if (!request.TrySetResult(true)) return;
+            if (admittedSession != session || enterRequested != request || !request.TrySetResult(true)) return;
             enterButton.interactable = false;
             selectionStatus.text = "Entering the world…";
         });
@@ -456,7 +463,7 @@ public class LoginManager : MonoBehaviour
             }
             await request.Task;
             deadline.CancelAfter(TimeSpan.FromSeconds(30));
-            var initial = await channel.EnterAsync(first, deadline.Token, potionSync);
+            var initial = await channel.EnterAsync(first, deadline.Token, capabilities);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);
             deadline.Token.ThrowIfCancellationRequested();
@@ -487,6 +494,8 @@ public class LoginManager : MonoBehaviour
         selectedRow = null;
         SetArtwork(characterArtwork, "Characters");
         var panel = SelectionPanel("Select a Character", characters.Length, 72, out var viewport, out var content);
+        var session = admittedSession;
+        bool CurrentRoster() => session != null && session == admittedSession && panel && listPanel == panel.gameObject;
         EnsurePreview(panel);
         if (characters.Length == 0)
             Stretch(Label("Empty list", viewport, "This account has no characters.", 17).rectTransform);
@@ -503,7 +512,7 @@ public class LoginManager : MonoBehaviour
             }
             button.onClick.AddListener(() =>
             {
-                if (characterChoice == null || characterChoice.Task.IsCompleted) return;
+                if (!CurrentRoster() || !CanChoose) return;
                 HighlightCharacter(character, background);
                 enterButton.interactable = true;
                 selectionStatus.text = character.Name + "  ·  Level " + character.Level;
@@ -511,20 +520,20 @@ public class LoginManager : MonoBehaviour
         }
         createCharacterButton = ActionButton(panel, "Create Character", 1);
         Place((RectTransform)createCharacterButton.transform, -42, -209, 184, 52);
-        createCharacterButton.onClick.AddListener(() => { if (CanChoose) ShowCreation(); });
+        createCharacterButton.onClick.AddListener(() => { if (CurrentRoster() && CanChoose && createCharacterButton.interactable) ShowCreation(); });
         enterButton = ActionButton(panel, "Select Character", 1);
         Place((RectTransform)enterButton.transform, 151, -209, 190, 52);
         enterButton.interactable = highlightedCharacter != null;
         enterButton.onClick.AddListener(() =>
         {
-            if (highlightedCharacter == null || characterChoice == null || !characterChoice.TrySetResult((highlightedCharacter, null))) return;
+            if (!CurrentRoster() || highlightedCharacter == null || characterChoice == null || !characterChoice.TrySetResult((highlightedCharacter, null))) return;
             enterButton.interactable = false;
             createCharacterButton.interactable = false;
             selectionStatus.text = "Selecting " + highlightedCharacter.Name + "…";
         });
         var back = ActionButton(panel, "Back", -1);
         Place((RectTransform)back.transform, -193, -209, 108, 52);
-        back.onClick.AddListener(CloseList);
+        back.onClick.AddListener(() => { if (CurrentRoster()) CloseList(); });
         if (highlightedCharacter == null) preview.Hide();
     }
 
@@ -537,6 +546,8 @@ public class LoginManager : MonoBehaviour
         Destroy(listPanel);
         var panel = FramedPanel("Character creation", "Create a Character");
         listPanel = panel.gameObject;
+        var session = admittedSession;
+        bool CurrentForm() => session != null && session == admittedSession && panel && listPanel == panel.gameObject;
         creationForm = listPanel.AddComponent<CanvasGroup>();
         byte race = 0, gender = 0;
         int classId = 0;
@@ -564,6 +575,7 @@ public class LoginManager : MonoBehaviour
         }
         void UpdateOptions()
         {
+            if (!CurrentForm()) return;
             Mark(races, race);
             Mark(genders, gender);
             Mark(classes, classId == 9 ? 1 : 0);
@@ -592,11 +604,11 @@ public class LoginManager : MonoBehaviour
         Place(selectionStatus.rectTransform, 0, -151, 464, 54);
         ActionButton(panel, "Back", -153).onClick.AddListener(() =>
         {
-            if (CanChoose) ShowCharacters(roster, previous);
+            if (CurrentForm() && CanChoose) ShowCharacters(roster, previous);
         });
         ActionButton(panel, "Create", 85).onClick.AddListener(() =>
         {
-            if (!CanChoose) return;
+            if (!CurrentForm() || !CanChoose) return;
             if (!CharacterDraft.ValidName(nameField.text))
             {
                 selectionStatus.text = SecureCharacterClient.CreationFailure(1);

@@ -4,7 +4,7 @@ using UnityEngine;
 public static class PlayerDamagePacketHandler
 {
     public static void Handle(
-        ClientPacket packet)
+        ClientPacket packet, bool animateStrike = true)
     {
         string data =
             Encoding.UTF8.GetString(
@@ -53,7 +53,7 @@ public static class PlayerDamagePacketHandler
             maxHp);
 
         // Packet 16 is victim-only. Play one confirmed strike without starting a local attack loop.
-        if (damage > 0 && MonsterManager.Instance != null &&
+        if (animateStrike && damage > 0 && MonsterManager.Instance != null &&
             MonsterManager.Instance.TryGetMonster(objectId, out var source) &&
             source != null && source.TemplateId == templateId)
             source.ShowServerAttack();

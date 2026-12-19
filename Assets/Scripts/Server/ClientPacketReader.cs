@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 public class ClientPacketReader
 {
     private readonly Stream _stream;
+    private int reading;
 
     public ClientPacketReader(Stream stream)
     {
@@ -11,6 +12,14 @@ public class ClientPacketReader
     }
 
     public async Task<ClientPacket> ReadPacketAsync()
+    {
+        if (System.Threading.Interlocked.Exchange(ref reading, 1) != 0)
+            throw new System.InvalidOperationException("A gameplay frame read is already pending.");
+        try { return await ReadFrameAsync().ConfigureAwait(false); }
+        finally { System.Threading.Volatile.Write(ref reading, 0); }
+    }
+
+    private async Task<ClientPacket> ReadFrameAsync()
     {
         byte[] lengthBuffer = new byte[2];
 

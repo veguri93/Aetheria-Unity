@@ -27,6 +27,13 @@ public class Monster : MonoBehaviour, ITargetable
     public int CurrentHp => _currentHp;
     public int MaxHp => _maxHp;
     public bool IsDead => _isDead;
+    // Packet 131 describes this session's threat relationship only.
+    internal bool HasLocalAggro { get; private set; }
+
+    internal void SetLocalAggro(bool acquired)
+    {
+        if (!_isDead && isActiveAndEnabled) HasLocalAggro = acquired;
+    }
     public int ObjectId => _objectId;
 
     private string _name;
@@ -157,6 +164,7 @@ _serverTargetRotation);
         int objectId)
     {
         _objectId = objectId;
+        HasLocalAggro = false;
         _ai = GetComponent<MonsterAI>();
         _ai?.ResetServerMotion();
     }
@@ -254,6 +262,7 @@ _serverTargetRotation);
 
     private void OnDisable()
     {
+        HasLocalAggro = false;
         _hasServerMovementTarget = false;
         _ai?.ResetServerMotion();
         if (TargetManager.Instance && ReferenceEquals(TargetManager.Instance.CurrentTarget, this))
@@ -263,6 +272,7 @@ _serverTargetRotation);
     private void Die()
     {
         if (_isDead) return;
+        HasLocalAggro = false;
         _ai?.ResetServerMotion();
         LocalPlayer.Instance?.GetComponent<PlayerCombat>()?.OnTargetUnavailable(this);
         _isDead =
@@ -276,10 +286,23 @@ _serverTargetRotation);
 
         Deselect();
 
-        if (_animator != null)
+        SetDeathState(true);
+    }
+
+    private void SetDeathState(bool dead)
+    {
+        if (!_animator || !_animator.runtimeAnimatorController) return;
+        foreach (var parameter in _animator.parameters)
         {
-            _animator.SetTrigger(
-                "Death");
+            if (parameter.name != "Death") continue;
+            if (parameter.type == AnimatorControllerParameterType.Bool)
+                _animator.SetBool("Death", dead);
+            else if (parameter.type == AnimatorControllerParameterType.Trigger)
+            {
+                if (dead) _animator.SetTrigger("Death");
+                else _animator.ResetTrigger("Death");
+            }
+            return;
         }
     }
 
@@ -287,6 +310,7 @@ _serverTargetRotation);
         Vector3 position,
         float rotation)
     {
+        HasLocalAggro = false;
         gameObject.SetActive(
             true);
 
@@ -323,6 +347,7 @@ Quaternion.Euler(
         if (_animator != null)
         {
             _animator.Rebind();
+            SetDeathState(false);
             _animator.Update(
                 0f);
         }

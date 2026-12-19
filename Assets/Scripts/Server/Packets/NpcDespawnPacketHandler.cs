@@ -31,6 +31,7 @@ public static class NpcDespawnPacketHandler
                 out Monster monster) &&
             monster != null)
         {
+            monster.DespawnFromServer();
             Object.Destroy(
                 monster.gameObject);
 

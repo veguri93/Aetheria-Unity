@@ -23,7 +23,9 @@ internal sealed class OwnerPoseState
         bool expected = pose.Kind switch
         {
             PoseKind.Baseline => !Revision.HasValue,
-            PoseKind.Teleport or PoseKind.Correction => pendingRelocation == 51,
+            PoseKind.Teleport => pendingRelocation == 51,
+            // Forced steps arrive alone. A rejected walk sends 51 first.
+            PoseKind.Correction => Revision.HasValue && (pendingRelocation == 0 || pendingRelocation == 51),
             PoseKind.Respawn => pendingRelocation == 19,
             _ => false
         };

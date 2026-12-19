@@ -64,6 +64,9 @@ public static class MonsterRespawnPacketHandler
             return;
         }
 
+        if (!monster || monster.TemplateId != templateId || !float.IsFinite(x) ||
+            !float.IsFinite(y) || !float.IsFinite(z) || !float.IsFinite(rotation)) return;
+
         monster.RespawnFromServer(
             new Vector3(
                 x,

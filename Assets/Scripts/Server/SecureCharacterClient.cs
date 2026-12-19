@@ -42,7 +42,7 @@ internal static class SecureCharacterClient
     // any resulting roster refresh before the next turn or gameplay can read.
     internal static async Task<(byte result, CharacterSummary[] roster)> RunTurnAsync(
         Stream stream, Task<(CharacterSummary selection, CharacterDraft draft)> command,
-        CancellationTokenSource deadline, Action abort)
+        CancellationTokenSource deadline, Action abort, SelectionBudget budget)
     {
         var reply = SecureLoginClient.ReadFrame(stream, null, deadline.Token);
         try
@@ -56,12 +56,13 @@ internal static class SecureCharacterClient
             var (selection, draft) = await command.ConfigureAwait(false);
             deadline.CancelAfter(TimeSpan.FromSeconds(20));
             bool creating = draft != null;
+            budget.Spend(creating ? (ushort)112 : (ushort)108);
             if (creating) await SendCreationAsync(stream, draft, deadline.Token).ConfigureAwait(false);
             else await SendChoiceAsync(stream, selection.Id, deadline.Token).ConfigureAwait(false);
             byte result = Result(await reply.ConfigureAwait(false), creating);
             CharacterSummary[] roster = null;
             if (creating && result == 0)
-                roster = await ListAsync(stream, deadline.Token).ConfigureAwait(false);
+                roster = await ListAsync(stream, deadline.Token, budget).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             deadline.CancelAfter(Timeout.Infinite);
             return (result, roster);
@@ -73,8 +74,9 @@ internal static class SecureCharacterClient
         }
     }
 
-    internal static async Task<CharacterSummary[]> ListAsync(Stream stream, CancellationToken token)
+    internal static async Task<CharacterSummary[]> ListAsync(Stream stream, CancellationToken token, SelectionBudget budget)
     {
+        budget.Spend(106);
         byte[] request = { 3, 0, 106, 0, 1 };
         await stream.WriteAsync(request, 0, request.Length, token).ConfigureAwait(false);
         var body = await SecureLoginClient.ReadFrame(stream, 107, token).ConfigureAwait(false);

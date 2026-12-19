@@ -102,10 +102,12 @@ public class GameServerConnection : MonoBehaviour
                 LocalPlayer.Instance.GetComponent<CharacterEquipmentVisual>().UseMaleDwarf();
             foreach (var packet in initial)
             {
+                if (channel != admitted || !admitted.Open) throw new IOException("Entry session ended.");
                 DispatchGameplay(packet);
                 if (packet.Type == 7 && (LocalPlayer.Instance.PlayerId <= 0 || LocalPlayer.Instance.Name != selected.Name))
                     throw new InvalidDataException("Could not initialize the selected player.");
             }
+            if (channel != admitted || !admitted.Open) throw new IOException("Entry session ended.");
             ready = true;
             foreach (var component in gatedControls)
                 if (component != null) component.enabled = true;
@@ -127,7 +129,6 @@ public class GameServerConnection : MonoBehaviour
             {
                 var packet = await active.Reader.ReadPacketAsync();
                 if (channel != active || !active.Open) return;
-                if (secure) GameplayChannel.ValidateGameplay(packet, true, active.Potions != null);
                 DispatchGameplay(packet);
             }
         }
@@ -146,6 +147,7 @@ public class GameServerConnection : MonoBehaviour
         if (active == null || channel != active) return;
         channel = null;
         ready = false;
+        ownerPose = null;
         active.Dispose();
         WarehouseWindow.Disconnect();
         NpcHtmlWindow.Instance?.Hide();
@@ -176,6 +178,7 @@ public class GameServerConnection : MonoBehaviour
         var active = channel;
         channel = null;
         ready = false;
+        ownerPose = null;
         active?.Dispose();
         connecting?.Dispose();
         connecting = null;
@@ -184,17 +187,37 @@ public class GameServerConnection : MonoBehaviour
 
     private void DispatchGameplay(ClientPacket packet)
     {
-        if (packet.Type >= 122 && packet.Type <= 125)
+        // Buffered events have already passed their wire-stage checks. During
+        // installation only the initial spawn is exclusive to the snapshot.
+        var active = channel;
+        if (active == null || !active.Open) return;
+        var stage = !ready && packet.Type == 7 ? EntryCapabilities.Stage.Snapshot : EntryCapabilities.Stage.Playing;
+        var route = secure ? active.Capabilities.Classify(packet.Type, stage)
+            : packet.Type >= 115 ? new EntryCapabilities(active.Potions != null, active.MonsterSync).Classify(packet.Type, stage)
+            : EntryCapabilities.Route.Gameplay;
+        if (route == EntryCapabilities.Route.Monster)
         {
-            if (channel.Potions == null || packet.Type < 124)
+            if (active.MonsterSync) MonsterFeedbackPacketHandler.Handle(packet);
+            return;
+        }
+        if (packet.Type == 16 && active.MonsterSync)
+        {
+            // 127 already carried this swing, including misses and CP-only hits.
+            PlayerDamagePacketHandler.Handle(packet, animateStrike: false);
+            return;
+        }
+        if (route == EntryCapabilities.Route.Potion)
+        {
+            var potions = active.Potions;
+            if (potions == null || packet.Type < 124)
                 throw new InvalidDataException("Unexpected potion packet.");
-            channel.Potions.Apply(packet);
-            if (packet.Type == 125) PotionActivationBar.Show(this, channel.Potions);
+            potions.Apply(packet);
+            if (packet.Type == 125 && channel == active && active.Open) PotionActivationBar.Show(this, potions);
             return;
         }
         if (packet.Type == 51 || packet.Type == 19 || packet.Type == 18)
             WarehouseWindow.LeaveInteraction();
-        if (secure && packet.Type == 115)
+        if (secure && route == EntryCapabilities.Route.Pose)
         {
             var pose = PlayerPose.Decode(packet.Data);
             var local = LocalPlayer.Instance;
