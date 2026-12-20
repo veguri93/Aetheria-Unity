@@ -1,10 +1,10 @@
-﻿using System.Text;
+using System.Text;
 using UnityEngine;
 
 public static class MonsterDamagePacketHandler
 {
     public static void Handle(
-        ClientPacket packet)
+        ClientPacket packet, bool showDamage = true)
     {
         string data =
             Encoding.UTF8.GetString(
@@ -32,6 +32,13 @@ public static class MonsterDamagePacketHandler
                 parts[4],
                 out int maxHp))
         {
+            return;
+        }
+
+        if (!showDamage)
+        {
+            if (MonsterManager.Instance && MonsterManager.Instance.TryGetMonster(objectId, out var actor) &&
+                actor && actor.TemplateId == templateId) actor.SetServerHealth(currentHp, maxHp);
             return;
         }
 

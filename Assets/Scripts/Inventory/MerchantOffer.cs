@@ -35,13 +35,14 @@ public sealed class MerchantOffer
             }
             if(!string.IsNullOrEmpty(offer.Metadata.name))offer.Name=offer.Metadata.name;
             if(string.IsNullOrEmpty(offer.Name))offer.Name="Item #"+item;
+            if (!offer.Icon) offer.Icon=RegistryDisplay.Neutral;
             offer.Products.Add(new PurchaseCostData(offer.Icon,count,item,offer.Name));
             bool valid=true;
             foreach(var ingredient in p[1].Split(','))
             {
                 var cost=ingredient.Split(':');
                 if(cost.Length!=2||!int.TryParse(cost[0],out int costId)||!int.TryParse(cost[1],out int amount)||costId<=0||amount<=0){valid=false;break;}
-                Sprite icon=null;string name="Item #"+costId;
+                Sprite icon=RegistryDisplay.Neutral;string name="Item #"+costId;
                 if(database&&database.TryGet(costId,out var v)){icon=v.Icon;name=v.ItemName;}
                 if(costId==item&&!string.IsNullOrEmpty(offer.Metadata.name))name=offer.Metadata.name;
                 offer.Costs.Add(new PurchaseCostData(icon,amount,costId,name));
@@ -50,7 +51,7 @@ public sealed class MerchantOffer
             {
                 var extra=products[i].Split(':');if(extra.Length!=2||!int.TryParse(extra[0],out int extraId)||!int.TryParse(extra[1],out int extraCount)||extraId<=0||extraCount<=0){valid=false;break;}
                 string name=database&&database.TryGet(extraId,out var v)?v.ItemName:"Item #"+extraId;
-                offer.Products.Add(new PurchaseCostData(database&&database.TryGet(extraId,out var ev)?ev.Icon:null,extraCount,extraId,name));
+                offer.Products.Add(new PurchaseCostData(database&&database.TryGet(extraId,out var ev)?ev.Icon:RegistryDisplay.Neutral,extraCount,extraId,name));
                 offer.AdditionalProducts+="\n"+name+" ×"+extraCount;
             }
             if(valid&&offer.Costs.Count>0)offers.Add(offer);

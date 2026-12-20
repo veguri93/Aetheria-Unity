@@ -9,20 +9,21 @@ internal readonly struct EntryCapabilities
 {
     private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133 }
     private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units };
-    internal readonly bool Potions, Monsters;
+    internal readonly bool Potions, Monsters, SkillPoints;
 
-    internal EntryCapabilities(bool potions, bool monsters)
+    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false)
     {
         Potions = potions;
         Monsters = monsters;
+        SkillPoints = skillPoints;
     }
 
     private bool Enabled(Option option) => option switch
     {
         Option.Potions => Potions,
         Option.Combat or Option.Effects => Monsters,
-        // Neither extension has a client consumer yet.
-        Option.SkillPoints or Option.Units => false,
+        Option.SkillPoints => SkillPoints,
+        Option.Units => false,
         _ => false
     };
 
@@ -36,7 +37,7 @@ internal readonly struct EntryCapabilities
     }
 
     internal enum Stage { Snapshot, AwaitingBaseline, Playing }
-    internal enum Route { Gameplay, InitialPotion, Potion, Monster, Pose }
+    internal enum Route { Gameplay, InitialPotion, Potion, Monster, Pose, SkillPoints }
 
     internal Route Classify(ushort id, Stage stage)
     {
@@ -62,6 +63,8 @@ internal readonly struct EntryCapabilities
             case 124 when Enabled(Option.Potions):
             case 125 when stage != Stage.Snapshot && Enabled(Option.Potions):
                 return Route.Potion;
+            case 129 when Enabled(Option.SkillPoints):
+                return Route.SkillPoints;
             case 127 when Enabled(Option.Combat):
             case 131 when Enabled(Option.Effects):
                 return Route.Monster;
@@ -108,6 +111,7 @@ internal sealed class GameplayChannel : IDisposable
     private readonly SemaphoreSlim writer = new SemaphoreSlim(1, 1);
     private int closed;
     internal PotionSession Potions { get; private set; }
+    internal SkillPointSession Points { get; private set; }
     private int entryStarted;
     private readonly object lifecycle = new object();
     internal EntryCapabilities Capabilities { get; private set; }
@@ -171,6 +175,7 @@ internal sealed class GameplayChannel : IDisposable
             token.ThrowIfCancellationRequested();
             await WriteAsync(token, requested.EntryFrames()).ConfigureAwait(false);
             var staged = requested.Potions ? new PotionSession() : null;
+            var points = requested.SkillPoints ? new SkillPointSession() : null;
             var initial = new List<ClientPacket>();
             int buffered = 0;
             var stage = EntryCapabilities.Stage.Snapshot;
@@ -191,13 +196,16 @@ internal sealed class GameplayChannel : IDisposable
                     if (frame.Data[1] == 1)
                         throw new LoginRejectedException("GameServer rejected world entry. Sign in again.");
                     if (staged != null && !staged.Ready) throw new InvalidDataException("Missing initial potion state.");
+                    if (points != null && !points.Ready) throw new InvalidDataException("Missing initial SP state.");
                     await WriteAsync(token, new byte[] { 3, 0, 114, 0, (byte)'1' }).ConfigureAwait(false);
                     stage = EntryCapabilities.Stage.AwaitingBaseline;
                 }
                 else
                 {
                     var route = requested.Classify(frame.Type, stage);
-                    if (route == EntryCapabilities.Route.InitialPotion)
+                    if (route == EntryCapabilities.Route.SkillPoints)
+                        points.Apply(frame);
+                    else if (route == EntryCapabilities.Route.InitialPotion)
                         staged.Apply(frame);
                     else
                     {
@@ -214,6 +222,7 @@ internal sealed class GameplayChannel : IDisposable
                                 token.ThrowIfCancellationRequested();
                                 if (!Open) throw new IOException("Entry channel closed.");
                                 Potions = staged;
+                                Points = points;
                                 Capabilities = requested;
                             }
                             return initial;
@@ -240,6 +249,7 @@ internal sealed class GameplayChannel : IDisposable
         {
             if (Interlocked.Exchange(ref closed, 1) != 0) return;
             Potions = null;
+            Points = null;
             Capabilities = default;
         }
         owner.Dispose();

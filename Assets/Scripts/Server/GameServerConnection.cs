@@ -98,6 +98,7 @@ public class GameServerConnection : MonoBehaviour
         channel = admitted;
         try
         {
+            PlayerProgressUI.Instance?.ResetProgress();
             if (CharacterEquipmentVisual.IsMaleDwarf(selected.Race, selected.Gender))
                 LocalPlayer.Instance.GetComponent<CharacterEquipmentVisual>().UseMaleDwarf();
             foreach (var packet in initial)
@@ -109,6 +110,7 @@ public class GameServerConnection : MonoBehaviour
             }
             if (channel != admitted || !admitted.Open) throw new IOException("Entry session ended.");
             ready = true;
+            PlayerProgressUI.Instance?.SetPoints(admitted.Points);
             foreach (var component in gatedControls)
                 if (component != null) component.enabled = true;
             gatedControls.Clear();
@@ -166,10 +168,19 @@ public class GameServerConnection : MonoBehaviour
 
     private static void ClearGameplayCaches()
     {
+        if (RespawnWindow.Instance) RespawnWindow.Instance.Hide();
+        if (ChatManager.Instance) ChatManager.Instance.ClearImpacts();
+        if (PlayerProgressUI.Instance) PlayerProgressUI.Instance.ResetProgress();
         ClientInventory.Clear();
         ClientSkillBook.Clear();
         SkillReuseTracker.Clear();
         SkillToggleTracker.Clear();
+        FindAnyObjectByType<SkillShortcutBarUI>(FindObjectsInactive.Include)?.ClearAllShortcuts();
+        FindAnyObjectByType<BuffBarUI>(FindObjectsInactive.Include)?.ClearEffects();
+        FindAnyObjectByType<InventoryUI>()?.Refresh();
+        // During scene teardown the static instance can outlive its Unity objects.
+        if (EquipmentUI.Instance && EquipmentUI.Instance.isActiveAndEnabled)
+            EquipmentUI.Instance.RefreshFromInventory();
     }
 
     private void OnDisable()
@@ -195,16 +206,28 @@ public class GameServerConnection : MonoBehaviour
         var route = secure ? active.Capabilities.Classify(packet.Type, stage)
             : packet.Type >= 115 ? new EntryCapabilities(active.Potions != null, active.MonsterSync).Classify(packet.Type, stage)
             : EntryCapabilities.Route.Gameplay;
-        if (route == EntryCapabilities.Route.Monster)
+        if (route == EntryCapabilities.Route.SkillPoints)
         {
-            if (active.MonsterSync) MonsterFeedbackPacketHandler.Handle(packet);
+            var points = active.Points ?? throw new InvalidDataException("Missing SP session.");
+            points.Apply(packet);
+            if (channel == active && active.Open) PlayerProgressUI.Instance?.SetPoints(points);
             return;
         }
-        if (packet.Type == 16 && active.MonsterSync)
+        if (route == EntryCapabilities.Route.Monster)
         {
-            // 127 already carried this swing, including misses and CP-only hits.
-            PlayerDamagePacketHandler.Handle(packet, animateStrike: false);
+            if (active.MonsterSync) MonsterFeedbackPacketHandler.Handle(packet, active);
             return;
+        }
+        // Pick a single presentation source per session, irrespective of frame order.
+        // Never correlate by damage, actor pair or time. Identical ticks are distinct.
+        if (active.MonsterSync)
+        {
+            switch (packet.Type)
+            {
+                case 12: MonsterDamagePacketHandler.Handle(packet, showDamage: false); return;
+                case 16: PlayerDamagePacketHandler.Handle(packet, animateStrike: false); return;
+                case 25: SystemMessagePacketHandler.Handle(packet, combatFeedback: true); return;
+            }
         }
         if (route == EntryCapabilities.Route.Potion)
         {
@@ -385,6 +408,24 @@ public class GameServerConnection : MonoBehaviour
 
 
 
+    internal bool CanAnswerOffer(GameplayChannel owner) =>
+        IsConnected && secure && channel == owner && owner.MonsterSync &&
+        LocalPlayer.Instance && LocalPlayer.Instance.GetComponent<PlayerHealth>().IsDead;
+
+    internal async void SendResurrectionAnswer(GameplayChannel owner, string token, bool accept)
+    {
+        if (!CanAnswerOffer(owner)) return;
+        try
+        {
+            await owner.WriteAsync(CancellationToken.None,
+                BuildPacket(132, "1|" + token + (accept ? "|1" : "|0")));
+        }
+        catch (Exception)
+        {
+            if (channel == owner) EndConnection(owner, "Resurrection reply failed. Sign in again.");
+        }
+    }
+
     public async void SendRespawnRequest(
     string destination)
     {
@@ -396,6 +437,7 @@ public class GameServerConnection : MonoBehaviour
             if (string.IsNullOrWhiteSpace(destination))
                 return;
 
+            if (RespawnWindow.Instance) RespawnWindow.Instance.CloseOffer();
             byte[] packet =
                 BuildPacket(
                     17,
@@ -419,6 +461,11 @@ public class GameServerConnection : MonoBehaviour
         {
             if (!IsConnected)
                 return;
+
+            // All inventory, shortcut and equipment drag paths converge here.
+            if (!ClientInventory.TryGetItem(objectId, out var current) || current.Quantity <= 0) return;
+            var inventory = FindAnyObjectByType<InventoryUI>(FindObjectsInactive.Include);
+            if (!inventory || !inventory.ItemVisuals || !inventory.ItemVisuals.TryGet(current.ItemId, out _)) return;
 
             string data;
 
@@ -586,6 +633,10 @@ public class GameServerConnection : MonoBehaviour
                 targetEntityType.Equals(
                     "Self",
                     System.StringComparison.OrdinalIgnoreCase);
+
+            var actor = LocalPlayer.Instance ? LocalPlayer.Instance.GetComponent<PlayerInteraction>() : null;
+            if (!actor || !actor.CanRequestSkill(skillId, out var skill) ||
+                (skill.TargetType == SkillClientTargetType.SELF) != isSelf) return;
 
             if (isSelf)
             {

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemVisualAsset
   definition:
     itemId: 1001
-    itemName: Iron Blade
+    itemName: Iron Sword
     type: Sword
     description: Legendary Iron Sword, Made By Elders In Mountains From Dying Star.
     icon: {fileID: 21300000, guid: 91b87c60ebcd6b542932621a45696dde, type: 3}

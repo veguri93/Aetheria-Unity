@@ -5,7 +5,7 @@ using UnityEngine;
 public static class SystemMessagePacketHandler
 {
     public static void Handle(
-        ClientPacket packet)
+        ClientPacket packet, bool combatFeedback = false)
     {
         string data =
             Encoding.UTF8.GetString(
@@ -20,6 +20,9 @@ public static class SystemMessagePacketHandler
         {
             return;
         }
+
+        // Current server duplicates PvP losses (3, 19) and basic misses (56).
+        if (combatFeedback && (messageId == 3 || messageId == 19 || messageId == 56)) return;
 
         SystemMessage message =
             SystemMessageTable.Get(

@@ -12,6 +12,35 @@ public sealed class CharacterInfoUI : MonoBehaviour
     private PlayerStatsUI stats;
     private PlayerProgressUI progress;
     private LocalPlayer player;
+    private RectTransform experienceFill;
+
+    private void Awake()
+    {
+        if (!levelValue) return;
+        levelValue.fontSizeMax = levelValue.fontSize;
+        levelValue.fontSizeMin = 10;
+        levelValue.enableAutoSizing = true;
+        levelValue.textWrappingMode = TextWrappingModes.NoWrap;
+        // Fit the existing gap between Level and the resource divider.
+        var track = Bar(levelValue.rectTransform, "XP track", new Color(.18f,.14f,.09f));
+        track.anchorMax = Vector2.right;
+        track.offsetMin = new Vector2(0,-7);
+        track.offsetMax = new Vector2(0,-3);
+        experienceFill = Bar(track, "XP fill", new Color(.88f,.66f,.29f));
+    }
+
+    private static RectTransform Bar(RectTransform parent, string label, Color color)
+    {
+        var image = new GameObject(label, typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
+        image.raycastTarget = false;
+        image.color = color;
+        var rect = image.rectTransform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        return rect;
+    }
     private void OnEnable()
     {
         stats=GetComponentInParent<PlayerStatsUI>();
@@ -40,7 +69,15 @@ public sealed class CharacterInfoUI : MonoBehaviour
         string name=progress?progress.PlayerName:player?player.Name:string.Empty;
         nameValue.text=string.IsNullOrEmpty(name)?"—":name;
         guildValue.text=player&&!string.IsNullOrEmpty(player.GuildName)?player.GuildName:"—";
-        levelValue.text=Number(progress?progress.Level:null);
+        decimal? fraction = progress ? progress.ExperienceFraction : null;
+        string xp = fraction.HasValue
+            ? (decimal.Truncate(fraction.Value * 10000m) / 100m).ToString("F2", CultureInfo.InvariantCulture) + "%"
+            : "-";
+        string sp = progress && progress.PointsDisabled ? "Disabled" :
+            progress ? progress.SkillPoints?.ToString(CultureInfo.InvariantCulture) ?? "-" : "-";
+        levelValue.text = $"{Number(progress?progress.Level:null)}    XP {xp}    SP {sp}";
+        experienceFill.parent.gameObject.SetActive(fraction.HasValue);
+        experienceFill.anchorMax = new Vector2((float)fraction.GetValueOrDefault(), 1);
         cpValue.text=Resource(stats&&stats.HasCombatPoints,stats?stats.CurrentCp:0,stats?stats.MaxCp:0);
         hpValue.text=Resource(stats&&stats.HasHealth,stats?stats.CurrentHp:0,stats?stats.MaxHp:0);
         mpValue.text=Resource(stats&&stats.HasMana,stats?stats.CurrentMp:0,stats?stats.MaxMp:0);

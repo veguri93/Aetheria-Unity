@@ -56,7 +56,7 @@ public static class CharacterStatsPacketHandler
             {
                 if (int.TryParse(parts[9 + i], out int attribute))
                     attributes[i] = attribute;
-                else if (parts[9 + i] != "—")
+                else if (parts[9 + i] != "-" && parts[9 + i] != "\u2014")
                     return;
             }
 

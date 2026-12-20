@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using UnityEngine;
 
 public static class ShortcutSnapshotPacketHandler
@@ -11,7 +11,7 @@ public static class ShortcutSnapshotPacketHandler
                 packet.Data);
 
         SkillShortcutBarUI shortcutBar =
-            Object.FindAnyObjectByType<SkillShortcutBarUI>();
+            Object.FindAnyObjectByType<SkillShortcutBarUI>(FindObjectsInactive.Include);
 
         if (shortcutBar == null)
         {

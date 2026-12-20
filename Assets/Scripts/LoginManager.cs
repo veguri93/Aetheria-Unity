@@ -364,7 +364,7 @@ public class LoginManager : MonoBehaviour
         using var cancelSocket = deadline.Token.Register(session.Dispose);
         try
         {
-            var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync));
+            var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync, skillPoints: true));
             var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token, budget);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);

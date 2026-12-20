@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -114,7 +114,7 @@ public class EquipmentSlotUI :
         _objectId = objectId;
         _itemId = itemId;
 
-        _itemIcon.sprite = icon;
+        RegistryDisplay.Bind(_itemIcon, icon, itemId);
         _itemIcon.enabled = icon != null;
     }
 
@@ -154,8 +154,7 @@ public class EquipmentSlotUI :
         if (_itemId == 0)
             return;
 
-        EquipmentUI.Instance?.ShowItemTooltip(
-            _itemId,
+        EquipmentUI.Instance?.ShowItemTooltip(_objectId, _itemId,
             transform as RectTransform);
     }
 

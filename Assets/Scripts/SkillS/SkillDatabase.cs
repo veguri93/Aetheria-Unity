@@ -21,7 +21,7 @@ public class SkillDatabase : ScriptableObject
         skill =
             skills.Find(
                 entry =>
-                    entry.SkillId == skillId);
+                    entry != null && !entry.Archived && entry.SkillId == skillId);
 
         return skill != null;
     }
@@ -53,14 +53,24 @@ public class SkillClientData
     public int SkillId =>
         skillId;
 
-    public string DisplayName =>
-        displayName;
+    public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? "Skill #" + skillId : displayName;
 
     public string Description =>
         description;
 
-    public Sprite Icon =>
-        icon;
+    public Sprite Icon => icon ? icon : RegistryDisplay.Neutral;
+    [SerializeField] private bool archived;
+    internal bool Archived => archived;
+    public bool IsUnresolved { get; private set; }
+    internal bool CanActivate => !IsUnresolved && !archived &&
+        (operateType == SkillClientOperateType.A1 || operateType == SkillClientOperateType.A2 ||
+         operateType == SkillClientOperateType.T || operateType == SkillClientOperateType.C) &&
+        (targetType == SkillClientTargetType.SELF || targetType == SkillClientTargetType.ONE);
+    internal static SkillClientData Unresolved(int id) => new SkillClientData
+    {
+        skillId = id, IsUnresolved = true, description = "Skill details unavailable. Activation disabled.",
+        operateType = (SkillClientOperateType)(-1), targetType = (SkillClientTargetType)(-1)
+    };
 
     public SkillClientTargetType TargetType =>
         targetType;

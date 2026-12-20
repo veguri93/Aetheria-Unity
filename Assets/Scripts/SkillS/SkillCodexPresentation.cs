@@ -38,20 +38,20 @@ public sealed class SkillCodexPresentation : MonoBehaviour
     }
     public void Refresh()
     {
-        if(!database||!skillName)return;
+        if(!skillName)return;
         int count=0;
-        foreach(int id in ClientSkillBook.GetOwnedSkillIds())if(database.TryGetSkill(id,out var s)&&(s.OperateType==SkillClientOperateType.P)==passivePage)count++;
+        foreach(int id in ClientSkillBook.GetOwnedSkillIds())if((database.DisplaySkill(id).OperateType==SkillClientOperateType.P)==passivePage)count++;
         collectionCount.text=count+(passivePage?(count==1?" passive known":" passives known"):(count==1?" skill known":" skills known"));
         emptyMessage.text=passivePage?"No passive skills learned yet.":"No active skills learned yet.";emptyMessage.gameObject.SetActive(count==0);
         skillsUnderline.gameObject.SetActive(!passivePage);passivesUnderline.gameObject.SetActive(passivePage);
         Color lit=new Color(.73f,.80f,1f),muted=new Color(.54f,.57f,.64f);
         skillsLabel.color=passivePage?muted:lit;passivesLabel.color=passivePage?lit:muted;
         SkillClientData selected=null;
-        if(SelectedSkillId>0&&ClientSkillBook.HasSkill(SelectedSkillId)&&database.TryGetSkill(SelectedSkillId,out var value)&&(value.OperateType==SkillClientOperateType.P)==passivePage)selected=value;
+        if(SelectedSkillId>0&&ClientSkillBook.HasSkill(SelectedSkillId)&&database.DisplaySkill(SelectedSkillId) is SkillClientData value&&(value.OperateType==SkillClientOperateType.P)==passivePage)selected=value;
         if(selected==null)SelectedSkillId=0;
         foreach(var view in GetComponentsInChildren<SkillCodexEntryView>(true))view.RefreshSelection();
         skillName.text=selected!=null?selected.DisplayName:"Your arcane repertoire";
-        metadata.text=selected!=null?(passivePage?"PASSIVE":"ACTIVE")+"  /  "+TargetLabel(selected.TargetType):"SKILLS & PASSIVES";
+        metadata.text=selected?.IsUnresolved==true ? "DETAILS UNAVAILABLE" : selected!=null?(passivePage?"PASSIVE":"ACTIVE")+"  /  "+TargetLabel(selected.TargetType):"SKILLS & PASSIVES";
         description.text=selected!=null?selected.Description:"Select a skill to study its inscription.\n\nActive skills keep their existing click-to-use and shortcut-drag behavior.";
         detailIcon.sprite=selected?.Icon;detailIcon.gameObject.SetActive(detailIcon.sprite!=null);
         float nameHeight=Mathf.Max(52,skillName.GetPreferredValues(skillName.text,240,0).y);

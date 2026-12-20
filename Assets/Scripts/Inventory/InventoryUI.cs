@@ -111,7 +111,7 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
         if (!TryGetPendingDrop(out var current) || quantity < 1 || quantity > current.Quantity ||
             !ConfirmationWindow.Instance)
         { CancelPendingDrop(); return; }
-        string name = itemVisualDatabase.TryGet(current.ItemId, out var definition) ? definition.ItemName : "this item";
+        string name = itemVisualDatabase.DisplayItem(current.ItemId).ItemName;
         string message = current.Stackable ? $"Are you sure you want to drop {quantity} {name}?" : $"Are you sure you want to drop {name}?";
         dropConfirmation = () =>
         {
@@ -306,7 +306,13 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
 
     private void Start()
     {
-        for (int i = 0; i < slotCount; i++)
+        EnsureCapacity(slotCount);
+        Refresh();
+    }
+
+    private void EnsureCapacity(int count)
+    {
+        for (int i = slots.Count; i < count; i++)
         {
             InventorySlotUI slot =
                 Instantiate(
@@ -318,11 +324,8 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
 
             slot.Clear();
 
-            slots.Add(
-                slot);
+            slots.Add(slot);
         }
-
-        Refresh();
     }
 
     private void OnEnable()
@@ -387,22 +390,8 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
                 continue;
             }
 
-            if (slotIndex >=
-                slots.Count)
-            {
-                break;
-            }
-
-            if (!itemVisualDatabase.TryGet(
-                    item.ItemId,
-                    out ItemVisualDefinition definition))
-            {
-                Debug.LogWarning(
-                    $"No visual definition for item ID {item.ItemId}.");
-
-                continue;
-            }
-
+            EnsureCapacity(slotIndex + 1);
+            var definition = itemVisualDatabase.DisplayItem(item.ItemId);
             slots[slotIndex].SetItem(
                 item,
                 definition.Icon);
@@ -537,16 +526,7 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
         ClientItemInstance item,
         RectTransform itemRect)
     {
-        if (!itemVisualDatabase.TryGet(
-                item.ItemId,
-                out ItemVisualDefinition definition))
-        {
-            return;
-        }
-
-        ItemTooltipUI.Instance?.Show(
-            definition,
-            itemRect);
+        ItemTooltipUI.Instance?.Show(itemVisualDatabase.DisplayItem(item.ItemId), itemRect, item);
     }
 
     private void OnDisable()

@@ -508,8 +508,7 @@ public class SkillShortcutSlotUI :
         if (icon == null)
             return;
 
-        icon.sprite =
-            sprite;
+        RegistryDisplay.Bind(icon, sprite, referenceId, shortcutType == ShortcutType.Skill ? "S" : "I");
 
         icon.gameObject.SetActive(
             sprite != null);

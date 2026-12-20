@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using UnityEngine;
 
 public static class BuffAddedPacketHandler
@@ -33,7 +33,7 @@ public static class BuffAddedPacketHandler
         }
 
         BuffBarUI buffBar =
-            Object.FindAnyObjectByType<BuffBarUI>();
+            Object.FindAnyObjectByType<BuffBarUI>(FindObjectsInactive.Include);
 
         if (buffBar == null)
             return;

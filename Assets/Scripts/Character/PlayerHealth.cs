@@ -90,12 +90,11 @@ public class PlayerHealth : MonoBehaviour
         }
     }
 
-    public void Respawn()
+    public void Respawn(int currentHp, int maxHp)
     {
         _isDead = false;
-
-        _currentHp =
-            _maxHp;
+        _currentHp = currentHp;
+        _maxHp = maxHp;
 
         PlayerMovement movement =
             GetComponent<PlayerMovement>();

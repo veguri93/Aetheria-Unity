@@ -361,12 +361,12 @@ public sealed class TradeWindowUI : MonoBehaviour
         status.text = hadTrade ? "Disconnected. Reconnect to verify your inventory; a confirmed trade may have completed." : "Not connected.";
         Refresh();
     }
-    private string ItemName(int template) => visuals && visuals.TryGet(template, out var definition) ? definition.ItemName : "Item " + template;
+    private string ItemName(int template) => visuals.DisplayItem(template).ItemName;
     private void ItemRow(RectTransform parent, int row, int template, int count, int enchant, int width, Action action)
     {
         var button = Button(parent, "", 0, row * 36, width, action);
         var icon = Box("Icon", (RectTransform)button.transform, 3, 2, 28, 28, Color.white).GetComponent<Image>();
-        if (visuals && visuals.TryGet(template, out var definition)) icon.sprite = definition.Icon;
+        icon.sprite = visuals.DisplayItem(template).Icon;
         icon.preserveAspect = true; icon.raycastTarget = false;
         var label = Label((RectTransform)button.transform, ItemName(template) + (enchant > 0 ? " +" + enchant : "") + "  ×" + count, 38, 0, width - 42, 32, 14);
         label.overflowMode = TextOverflowModes.Ellipsis;

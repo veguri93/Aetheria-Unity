@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using UnityEngine;
 
 public static class NegativeEffectRemovedPacketHandler
@@ -21,7 +21,7 @@ public static class NegativeEffectRemovedPacketHandler
             return;
 
         BuffBarUI buffBar =
-            Object.FindAnyObjectByType<BuffBarUI>();
+            Object.FindAnyObjectByType<BuffBarUI>(FindObjectsInactive.Include);
 
         if (buffBar == null)
             return;

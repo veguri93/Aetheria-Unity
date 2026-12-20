@@ -36,10 +36,14 @@ public class ItemVisualDefinition
     private Vector3 groundScale = Vector3.one;
 
     public int ItemId => itemId;
-    public string ItemName => itemName;
+    public string ItemName => string.IsNullOrWhiteSpace(itemName) ? "Item #" + itemId : itemName;
     public string Type => type;
     public string Description => description;
-    public Sprite Icon => icon;
+    public Sprite Icon => icon ? icon : RegistryDisplay.Neutral;
+    internal static ItemVisualDefinition Unresolved(int id) => new ItemVisualDefinition
+    {
+        itemId = id, type = string.Empty, description = "Item details unavailable."
+    };
     public GameObject Prefab => prefab;
 
     public Vector3 GroundPosition => groundPosition;

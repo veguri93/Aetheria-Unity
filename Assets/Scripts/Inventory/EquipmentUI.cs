@@ -83,47 +83,17 @@ public class EquipmentUI : MonoBehaviour
             return;
         }
 
-        if (_itemVisualDatabase == null)
-        {
-            Debug.LogWarning(
-                "ItemVisualDatabase is not assigned.");
-
-            return;
-        }
-
-        if (!_itemVisualDatabase.TryGet(
-                itemId,
-                out ItemVisualDefinition definition))
-        {
-            Debug.LogWarning(
-                $"Item visual not found for ItemId {itemId}");
-
-            return;
-        }
-
+        var definition = _itemVisualDatabase.DisplayItem(itemId);
         slotUI.SetItem(
             objectId,
             itemId,
             definition.Icon);
     }
-    public void ShowItemTooltip(
-    int itemId,
-    RectTransform itemRect)
+    public void ShowItemTooltip(int objectId, int itemId, RectTransform itemRect)
     {
         InventoryUI.InterruptTooltips();
-        if (_itemVisualDatabase == null)
-            return;
-
-        if (!_itemVisualDatabase.TryGet(
-                itemId,
-                out ItemVisualDefinition definition))
-        {
-            return;
-        }
-
-        ItemTooltipUI.Instance?.Show(
-            definition,
-            itemRect);
+        if (ClientInventory.TryGetItem(objectId, out var item) && item.ItemId == itemId)
+            ItemTooltipUI.Instance?.Show(_itemVisualDatabase.DisplayItem(itemId), itemRect, item);
     }
 
     public void UnequipItem(EquipmentSlot slot)

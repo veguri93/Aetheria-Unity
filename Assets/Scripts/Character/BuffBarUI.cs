@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,6 +23,48 @@ public class BuffBarUI : MonoBehaviour
     private readonly Dictionary<int, BuffSlotUI>
         _activeNegativeSlots =
             new();
+
+    // Aggregate 52-55 icons are kept separate from the indexed 131 stream.
+    private readonly Dictionary<(int skill, int index), BuffSlotUI> indexed = new();
+
+    private bool HasIndexed(int skill)
+    {
+        foreach (var key in indexed.Keys) if (key.skill == skill) return true;
+        return false;
+    }
+
+    internal void ApplyEffect(int skill, int index, string kind, bool positive,
+        int duration, int stacks, int source, double receivedAt)
+    {
+        var key = (skill, index);
+        var container = positive ? _buffContainer : _negativeContainer;
+        if (!indexed.TryGetValue(key, out var slot))
+        {
+            slot = CreateSlot(skill, duration, container);
+            if (!slot) return;
+            indexed.Add(key, slot);
+            RemoveBuff(skill);
+            RemoveNegativeEffect(skill);
+        }
+        else if (slot.transform.parent != container) slot.transform.SetParent(container, false);
+
+        slot.BindEffect(_skillDatabase.DisplaySkill(skill), index, kind, duration, stacks, source, receivedAt);
+        UpdateLayoutHeights();
+    }
+
+    internal void EndEffect(int skill, int index)
+    {
+        if (!indexed.Remove((skill, index), out var slot)) return;
+        RemoveSlot(slot);
+        UpdateLayoutHeights();
+    }
+
+    private static void RemoveSlot(BuffSlotUI slot)
+    {
+        if (!slot) return;
+        slot.gameObject.SetActive(false);
+        Destroy(slot.gameObject);
+    }
 
     private LayoutElement _buffLayoutElement;
     private LayoutElement _negativeLayoutElement;
@@ -57,6 +99,7 @@ public class BuffBarUI : MonoBehaviour
         int skillId,
         int durationMilliseconds)
     {
+        if (HasIndexed(skillId)) return;
         if (_activeBuffSlots.TryGetValue(
                 skillId,
                 out BuffSlotUI existingSlot))
@@ -95,9 +138,7 @@ public class BuffBarUI : MonoBehaviour
 
         _activeBuffSlots.Remove(
             skillId);
-
-        Destroy(
-            slot.gameObject);
+        RemoveSlot(slot);
 
         UpdateLayoutHeights();
     }
@@ -106,6 +147,7 @@ public class BuffBarUI : MonoBehaviour
         int skillId,
         int durationMilliseconds)
     {
+        if (HasIndexed(skillId)) return;
         if (_activeNegativeSlots.TryGetValue(
                 skillId,
                 out BuffSlotUI existingSlot))
@@ -144,9 +186,7 @@ public class BuffBarUI : MonoBehaviour
 
         _activeNegativeSlots.Remove(
             skillId);
-
-        Destroy(
-            slot.gameObject);
+        RemoveSlot(slot);
 
         UpdateLayoutHeights();
     }
@@ -156,22 +196,13 @@ public class BuffBarUI : MonoBehaviour
         int durationMilliseconds,
         Transform container)
     {
-        if (_skillDatabase == null ||
-            _buffSlotPrefab == null ||
+        if (_buffSlotPrefab == null ||
             container == null)
         {
             return null;
         }
 
-        if (!_skillDatabase.TryGetSkill(
-                skillId,
-                out SkillClientData skill))
-        {
-            Debug.LogWarning(
-                $"BuffBarUI could not find skill {skillId}.");
-
-            return null;
-        }
+        var skill = _skillDatabase.DisplaySkill(skillId);
 
         BuffSlotUI newSlot =
             Instantiate(
@@ -186,15 +217,25 @@ public class BuffBarUI : MonoBehaviour
         return newSlot;
     }
 
+    internal void ClearEffects()
+    {
+        foreach (var slot in _activeBuffSlots.Values) RemoveSlot(slot);
+        foreach (var slot in _activeNegativeSlots.Values) RemoveSlot(slot);
+        foreach (var slot in indexed.Values) RemoveSlot(slot);
+        indexed.Clear();
+        _activeBuffSlots.Clear();
+        _activeNegativeSlots.Clear();
+        UpdateLayoutHeights();
+    }
+
     private void UpdateLayoutHeights()
     {
-        UpdateLayoutHeight(
-            _buffLayoutElement,
-            _activeBuffSlots.Count);
-
-        UpdateLayoutHeight(
-            _negativeLayoutElement,
-            _activeNegativeSlots.Count);
+        int positive = _activeBuffSlots.Count, negative = _activeNegativeSlots.Count;
+        foreach (var slot in indexed.Values)
+            if (slot.transform.parent == _buffContainer) positive++;
+            else negative++;
+        UpdateLayoutHeight(_buffLayoutElement, positive);
+        UpdateLayoutHeight(_negativeLayoutElement, negative);
     }
 
     private static void UpdateLayoutHeight(

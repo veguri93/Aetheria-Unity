@@ -158,8 +158,7 @@ public class SkillEntryUI :
             icon.gameObject.SetActive(
                 true);
 
-            icon.sprite =
-                skillData.Icon;
+            RegistryDisplay.Bind(icon, skillData.Icon, skillId);
         }
 
         if (cooldownOverlay != null)
@@ -223,7 +222,7 @@ public class SkillEntryUI :
         }
 
         if (!HasSkill ||
-            IsPassive)
+            !skill.CanActivate)
         {
             return;
         }

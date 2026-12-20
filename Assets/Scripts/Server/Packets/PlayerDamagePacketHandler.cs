@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using UnityEngine;
 
 public static class PlayerDamagePacketHandler
@@ -52,8 +52,10 @@ public static class PlayerDamagePacketHandler
             currentHp,
             maxHp);
 
+        if (!animateStrike) return; // Negotiated 127 owns both the swing and the log line.
+
         // Packet 16 is victim-only. Play one confirmed strike without starting a local attack loop.
-        if (animateStrike && damage > 0 && MonsterManager.Instance != null &&
+        if (damage > 0 && MonsterManager.Instance != null &&
             MonsterManager.Instance.TryGetMonster(objectId, out var source) &&
             source != null && source.TemplateId == templateId)
             source.ShowServerAttack();

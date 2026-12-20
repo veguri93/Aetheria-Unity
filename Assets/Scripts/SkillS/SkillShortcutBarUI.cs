@@ -105,18 +105,7 @@ public class SkillShortcutBarUI : MonoBehaviour
             return;
         }
 
-        if (!skillDatabase.TryGetSkill(
-                skillId,
-                out SkillClientData skill))
-        {
-            Debug.LogWarning(
-                $"Skill {skillId} was not found in SkillDatabase.");
-
-            return;
-        }
-
-        slots[slotNumber - 1].SetSkill(
-            skill);
+        slots[slotNumber - 1].SetSkill(skillDatabase.DisplaySkill(skillId));
     }
 
     public void SetItem(
@@ -131,19 +120,7 @@ public class SkillShortcutBarUI : MonoBehaviour
             return;
         }
 
-        if (!itemVisualDatabase.TryGet(
-                itemId,
-                out ItemVisualDefinition definition))
-        {
-            Debug.LogWarning(
-                $"Item {itemId} was not found in ItemVisualDatabase.");
-
-            return;
-        }
-
-        slots[slotNumber - 1].SetItem(
-            itemId,
-            definition.Icon);
+        slots[slotNumber - 1].SetItem(itemId, itemVisualDatabase.DisplayItem(itemId).Icon);
     }
 
     public bool TryGetShortcut(

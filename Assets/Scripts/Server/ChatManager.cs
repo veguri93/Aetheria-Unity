@@ -156,6 +156,34 @@ public class ChatManager : MonoBehaviour
 
     }
 
+    // Packet 127 is broadcast world-wide. Recycle only its own rows, never system messages.
+    private readonly System.Collections.Generic.Queue<TMP_Text> impacts = new();
+    private const int MaxImpacts = 128;
+
+    internal void ClearImpacts()
+    {
+        while (impacts.Count > 0)
+        {
+            var row = impacts.Dequeue();
+            if (!row) continue;
+            row.gameObject.SetActive(false);
+            Destroy(row.gameObject);
+        }
+    }
+
+    internal void AddImpact(GameMessageType type, string message)
+    {
+        if (!_combatMessagePrefab || !_combatContent) return;
+        ChatHistoryScroll.BeforeAppend(_combatScroll);
+        var row = impacts.Count >= MaxImpacts ? impacts.Dequeue() : null;
+        if (row) row.transform.SetAsLastSibling();
+        else row = Instantiate(_combatMessagePrefab, _combatContent);
+        impacts.Enqueue(row);
+        row.richText = false;
+        row.text = message;
+        row.color = CombatColor(type);
+    }
+
     public void AddCombatMessage(
         GameMessageType type,
         string message,
@@ -339,21 +367,22 @@ public class ChatManager : MonoBehaviour
 
         _chatInput.ActivateInputField();
     }
+    private Color CombatColor(GameMessageType type) => type switch
+    {
+        GameMessageType.System => _systemColor,
+        GameMessageType.DamageDealt => _damageDealtColor,
+        GameMessageType.DamageTaken => _damageTakenColor,
+        GameMessageType.Critical => _criticalColor,
+        GameMessageType.Kill => _killColor,
+        GameMessageType.Reward => _rewardColor,
+        _ => _normalCombatColor
+    };
+
     public string ColorText(
     GameMessageType type,
     string text)
     {
-        Color color = type switch
-        {
-            GameMessageType.System => _systemColor,
-            GameMessageType.DamageDealt => _damageDealtColor,
-            GameMessageType.DamageTaken => _damageTakenColor,
-            GameMessageType.Critical => _criticalColor,
-            GameMessageType.Kill => _killColor,
-            GameMessageType.Reward => _rewardColor,
-            GameMessageType.Normal => _normalCombatColor,
-            _ => _normalCombatColor
-        };
+        Color color = CombatColor(type);
 
         string hex =
             ColorUtility.ToHtmlStringRGB(

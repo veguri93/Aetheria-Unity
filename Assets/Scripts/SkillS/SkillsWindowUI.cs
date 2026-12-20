@@ -61,15 +61,7 @@ public class SkillsWindowUI : MonoBehaviour
 
         foreach (int skillId in ownedSkillIds)
         {
-            if (!skillDatabase.TryGetSkill(
-                    skillId,
-                    out SkillClientData skill))
-            {
-                Debug.LogWarning(
-                    $"Skill {skillId} was not found in SkillDatabase.");
-
-                continue;
-            }
+            var skill = skillDatabase.DisplaySkill(skillId);
 
             if (skill.OperateType ==
                 SkillClientOperateType.P)

@@ -47,7 +47,8 @@ public static class PlayerRespawnPacketHandler
         if (health == null)
             return;
 
-        health.Respawn();
+        if (currentHp <= 0 || currentHp > maxHp) return;
+        health.Respawn(currentHp, maxHp);
 
         PlayerStatsUI statsUI =
             Object.FindAnyObjectByType<PlayerStatsUI>();

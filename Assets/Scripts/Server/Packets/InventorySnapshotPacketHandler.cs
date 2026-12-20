@@ -1,4 +1,4 @@
-﻿
+
 using System.Globalization;
 using System.Text;
 using UnityEngine;
@@ -82,6 +82,8 @@ public static class InventorySnapshotPacketHandler
             Object.FindAnyObjectByType<InventoryUI>();
 
         inventoryUI?.Refresh();
+        EquipmentUI.Instance?.RefreshFromInventory();
+        LocalPlayer.Instance?.GetComponent<CharacterEquipmentVisual>()?.Refresh();
     }
 
     private static bool? ReadFlag(string[] parts, int index) =>

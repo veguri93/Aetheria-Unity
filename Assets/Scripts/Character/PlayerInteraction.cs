@@ -110,23 +110,18 @@ public class PlayerInteraction : MonoBehaviour
         }
     }
 
+    internal bool CanRequestSkill(int id, out SkillClientData skill)
+    {
+        skill = null;
+        return skillDatabase && ClientSkillBook.HasSkill(id) &&
+            skillDatabase.TryGetSkill(id, out skill) && skill.CanActivate;
+    }
+
     private void ActivateSkillShortcut(
         int slotNumber,
         int skillId)
     {
-        if (skillDatabase == null)
-        {
-
-            return;
-        }
-
-        if (!skillDatabase.TryGetSkill(
-                skillId,
-                out SkillClientData skill))
-        {
-
-            return;
-        }
+        if (!CanRequestSkill(skillId, out var skill)) return;
 
         switch (skill.TargetType)
         {

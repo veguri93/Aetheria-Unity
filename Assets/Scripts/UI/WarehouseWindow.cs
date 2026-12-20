@@ -226,8 +226,7 @@ public sealed class WarehouseWindow : MonoBehaviour
     }
 
     private string ItemName(int itemId) =>
-        inventory.ItemVisuals && inventory.ItemVisuals.TryGet(itemId, out var visual)
-            ? visual.ItemName : "Item " + itemId;
+        inventory.ItemVisuals.DisplayItem(itemId).ItemName;
 
     private void AddRow(RectTransform content, int index, ClientItemInstance item, int enchant, bool selectable)
     {
@@ -243,7 +242,7 @@ public sealed class WarehouseWindow : MonoBehaviour
             colors.highlightedColor = new Color(1.55f, 1.45f, 1.22f);
             button.colors = colors;
         }
-        if (inventory.ItemVisuals && inventory.ItemVisuals.TryGet(item.ItemId, out var definition))
+        var definition = inventory.ItemVisuals.DisplayItem(item.ItemId);
         {
             var icon = Box(row, "Icon", 5, 4, 35, 35, Color.white).GetComponent<Image>();
             icon.sprite = definition.Icon;

@@ -130,6 +130,9 @@ public class ItemTooltipUI : MonoBehaviour
         descriptionText.text = potionItem
             ? potion?.Description ?? "Potion details unavailable."
             : definition.Description;
+        if (item != null && definition.Icon == RegistryDisplay.Neutral)
+            descriptionText.text += "\nItem #" + item.ItemId + "   x" + item.Quantity +
+                (item.IsEquipped ? "\n" + item.EquippedSlot : string.Empty);
 
         UpdateLayout();
 
@@ -257,6 +260,21 @@ public class ItemTooltipUI : MonoBehaviour
         UpdateLayout();
 
         ShowAt(skillRect);
+    }
+
+    internal void ShowEffect(SkillClientData skill, RectTransform slot, string kind, string details)
+    {
+        InventoryUI.InterruptTooltips();
+        if (InventoryItemContextMenu.IsOpen) return;
+        itemNameText.richText = false;
+        itemNameText.text = skill.DisplayName;
+        itemTypeText.text = kind;
+        itemTierText.text = string.Empty;
+        statsText.gameObject.SetActive(false);
+        descriptionText.color = normalDescription;
+        descriptionText.text = details;
+        UpdateLayout();
+        ShowAt(slot);
     }
 
     private void ShowAt(

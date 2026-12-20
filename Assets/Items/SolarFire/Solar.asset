@@ -16,7 +16,7 @@ MonoBehaviour:
     itemId: 3241
     itemName: Solar Fire
     type: Staff
-    description: Short sword to fight against evil
+    description:
     icon: {fileID: 21300000, guid: b408f373af28dfd4390e040b068598ff, type: 3}
     prefab: {fileID: 919132149155446097, guid: 9da7d7d66d0b2b245a0e51414a2a6828, type: 3}
     groundPosition: {x: 0, y: 2, z: 0}

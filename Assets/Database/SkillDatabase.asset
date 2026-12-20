@@ -15,49 +15,49 @@ MonoBehaviour:
   skills:
   - skillId: 10000
     displayName: Stoneguard
-    description: First Heal
+    description: Buff
     icon: {fileID: 21300000, guid: 7e2a7dad535a4e64990feca06f5cf06f, type: 3}
     targetType: 1
     operateType: 2
   - skillId: 10001
     displayName: Aether Ward
-    description: First Attack Skill
+    description: Buff
     icon: {fileID: 21300000, guid: 4c8ed83616d46934caad72f924edeff5, type: 3}
     targetType: 1
     operateType: 2
   - skillId: 10002
     displayName: Battle Instinct
-    description: First toggle
+    description: Buff
     icon: {fileID: 21300000, guid: b7234249f4d3e4c41a33dfcdfec94c07, type: 3}
     targetType: 1
     operateType: 2
   - skillId: 10003
     displayName: Arcane Surge
-    description: First passive
+    description: Buff
     icon: {fileID: 21300000, guid: 036db0155203c9944acfb462c9a9f8a2, type: 3}
     targetType: 1
     operateType: 2
   - skillId: 10004
     displayName: Quickening
-    description: First passive2
+    description: Buff
     icon: {fileID: 21300000, guid: 5af51047a8ed0db42bc121d396c0dbf4, type: 3}
     targetType: 1
     operateType: 2
   - skillId: 10005
     displayName: Spellflow
-    description: shield
+    description: Buff
     icon: {fileID: 21300000, guid: 996719ba7783ca44dbab5ed80cd5f0e7, type: 3}
     targetType: 1
     operateType: 2
   - skillId: 10006
     displayName: Lifebound
-    description: barrier
+    description: Buff
     icon: {fileID: 21300000, guid: fcd1198023b10054db77d9d96cc62083, type: 3}
     targetType: 1
     operateType: 2
   - skillId: 10007
-    displayName: might
-    description: might
+    displayName: Aetherwell
+    description: Buff
     icon: {fileID: 21300000, guid: e94228ec8cbee0042be780c8513be0a5, type: 3}
     targetType: 1
     operateType: 2
@@ -67,27 +67,31 @@ MonoBehaviour:
     icon: {fileID: 21300000, guid: 055d849fb0111bd4a9e6b25465d6a631, type: 3}
     targetType: 1
     operateType: 2
+    archived: 1
   - skillId: 10009
     displayName: armor break
     description: empower
     icon: {fileID: 21300000, guid: 815f9ada9efc10e48a4f0210ff205824, type: 3}
     targetType: 1
     operateType: 2
+    archived: 1
   - skillId: 10011
     displayName: soul shield
     description: empower
     icon: {fileID: 21300000, guid: d07ca7c6b06d8924d8f3de821cbc1ec9, type: 3}
     targetType: 1
     operateType: 2
+    archived: 1
   - skillId: 10010
     displayName: poison
     description: empower
     icon: {fileID: 21300000, guid: 5af51047a8ed0db42bc121d396c0dbf4, type: 3}
     targetType: 1
     operateType: 2
+    archived: 1
   - skillId: 10201
-    displayName: poison
-    description: empower
+    displayName: Fireball
+    description: Damage
     icon: {fileID: 21300000, guid: d07ca7c6b06d8924d8f3de821cbc1ec9, type: 3}
     targetType: 1
     operateType: 2

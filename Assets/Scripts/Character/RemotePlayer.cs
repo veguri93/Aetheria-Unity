@@ -157,6 +157,15 @@ public class RemotePlayer : MonoBehaviour, ITargetable
             Title);
     }
 
+    internal void ShowBasicAttack()
+    {
+        // Playback only. Never drive remote facing or movement from an impact.
+        if (_animator && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController &&
+            _animator.HasState(0, AttackState)) _animator.Play(AttackState, 0, 0f);
+    }
+
+    private static readonly int AttackState = Animator.StringToHash("Base Layer.Attacking");
+
     private void SetMoving(bool moving)
     {
         if (_animator == null)

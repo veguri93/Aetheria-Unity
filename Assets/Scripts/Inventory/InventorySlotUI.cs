@@ -128,8 +128,7 @@ public class InventorySlotUI :
         item =
             itemInstance;
 
-        itemIcon.sprite =
-            icon;
+        RegistryDisplay.Bind(itemIcon, icon, item.ItemId);
 
         itemIcon.gameObject.SetActive(
             icon != null);

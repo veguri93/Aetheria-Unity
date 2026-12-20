@@ -150,6 +150,9 @@ public class PlayerManager : MonoBehaviour
             player.Relocate(pose);
     }
 
+    internal bool TryGetPlayer(int sessionId, out RemotePlayer player) =>
+        _remotePlayers.TryGetValue(sessionId, out player) && player && player.isActiveAndEnabled;
+
     public bool TryGetPlayerByName(
     string playerName,
     out RemotePlayer player)
