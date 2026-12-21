@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Authentication;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,6 +21,12 @@ public class LoginManager : MonoBehaviour
     private bool potionSync = true;
     [SerializeField, Tooltip("Requires GameServer support for 126 and 130. Disable for older servers.")]
     private bool monsterSync = true;
+    [SerializeField, Tooltip("Disable for servers without public metadata (136-138).")]
+    private bool requestMetadata = true;
+    [SerializeField, Tooltip("Disable for servers without character views (139-141).")]
+    private bool requestViews = true;
+    private PublicMetadata metadata;
+    private CharacterCatalog Catalog => metadata?.Active ?? CharacterCatalog.Legacy;
     public bool UseLegacyGameServerLogin => useLegacyGameServerLogin;
 
     private Button loginButton;
@@ -364,7 +371,20 @@ public class LoginManager : MonoBehaviour
         using var cancelSocket = deadline.Token.Register(session.Dispose);
         try
         {
-            var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync, skillPoints: true));
+            PublicMetadata snapshot = null;
+            if (requestMetadata)
+            {
+                string path = Path.Combine(Application.persistentDataPath,
+                    PublicMetadata.CacheName(gameServerPlayerCertificate.bytes, selectedWorld.Id));
+                deadline.CancelAfter(TimeSpan.FromSeconds(15));
+                snapshot = await PublicMetadata.Fetch(session.Stream, path, deadline.Token);
+                if (admittedSession != session) return;
+                deadline.Token.ThrowIfCancellationRequested();
+                deadline.CancelAfter(TimeSpan.FromSeconds(20));
+            }
+            metadata = snapshot;
+            var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync, skillPoints: true,
+                views: requestViews && (!requestMetadata || snapshot != null)), Catalog);
             var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token, budget);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);
@@ -373,7 +393,7 @@ public class LoginManager : MonoBehaviour
             {
                 if (!budget.CanSelect || (!budget.CanCreate && roster.Length == 0))
                     throw new LoginRejectedException("Character request limit reached. Please sign in again.");
-                if (createCharacterButton) createCharacterButton.interactable = budget.CanCreate;
+                if (createCharacterButton) createCharacterButton.interactable = budget.CanCreate && Catalog.Choices.Count > 0;
                 var choice = new TaskCompletionSource<(CharacterSummary selection, CharacterDraft draft)>(
                     TaskCreationOptions.RunContinuationsAsynchronously);
                 characterChoice = choice;
@@ -467,7 +487,7 @@ public class LoginManager : MonoBehaviour
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);
             deadline.Token.ThrowIfCancellationRequested();
-            gameplay.InstallSecure(channel, initial, character);
+            gameplay.InstallSecure(channel, initial, character, metadata);
             transferred = true;
             admittedSession = null;
             OnLoginSuccessful();
@@ -504,7 +524,7 @@ public class LoginManager : MonoBehaviour
             var character = characters[i];
             var button = SelectionRow(content, character.Name, i, 72, out var row, out var background);
             Column(row, "Name and level", character.Name + "\nLevel " + character.Level, 0, .52f);
-            Column(row, "Character details", character.Race + " " + character.Gender + "\nClass " + character.ClassId, .52f, 1);
+            Column(row, "Character details", character.Race + " " + character.Gender + "\n" + Catalog.Title(character.ClassId), .52f, 1);
             if (preferredName == null ? i == 0 : string.Equals(character.Name, preferredName, StringComparison.OrdinalIgnoreCase))
             {
                 HighlightCharacter(character, background);
@@ -520,7 +540,7 @@ public class LoginManager : MonoBehaviour
         }
         createCharacterButton = ActionButton(panel, "Create Character", 1);
         Place((RectTransform)createCharacterButton.transform, -42, -209, 184, 52);
-        createCharacterButton.onClick.AddListener(() => { if (CurrentRoster() && CanChoose && createCharacterButton.interactable) ShowCreation(); });
+        createCharacterButton.onClick.AddListener(() => { if (CurrentRoster() && CanChoose && createCharacterButton.interactable && Catalog.Choices.Count != 0) ShowCreation(); });
         enterButton = ActionButton(panel, "Select Character", 1);
         Place((RectTransform)enterButton.transform, 151, -209, 190, 52);
         enterButton.interactable = highlightedCharacter != null;
@@ -549,46 +569,57 @@ public class LoginManager : MonoBehaviour
         var session = admittedSession;
         bool CurrentForm() => session != null && session == admittedSession && panel && listPanel == panel.gameObject;
         creationForm = listPanel.AddComponent<CanvasGroup>();
-        byte race = 0, gender = 0;
-        int classId = 0;
+        var choices = Catalog.Choices;
+        var current = choices.First();
 
-        Button[] Options(string title, float y, string first, string second)
+        Button[] Options(string title, float y)
         {
             var label = Label(title, panel, title, 20);
             label.color = Gold;
             label.alignment = TextAlignmentOptions.MidlineLeft;
             Place(label.rectTransform, -179, y, 106, 44);
-            var buttons = new[] { ActionButton(panel, first, 0), ActionButton(panel, second, 0) };
-            for (int i = 0; i < buttons.Length; i++)
-                Place((RectTransform)buttons[i].transform, -41 + i * 180, y, 172, 44);
-            return buttons;
+            return new[] { ActionButton(panel, title, 0), ActionButton(panel, title, 0) };
         }
+        var races = Options("Race", 104);
+        var genders = Options("Gender", 51);
+        var classes = Options("Class", -2);
 
-        var races = Options("Race", 104, "Human", "Dwarf");
-        var genders = Options("Gender", 51, "Male", "Female");
-        var classes = Options("Class", -2, "Human Warrior", "Human Mage");
-        var classLabel = classes[0].GetComponentInChildren<TMP_Text>();
-        void Mark(Button[] options, int active)
+        // Preserve two direct choices. Larger sets cycle in the same footprint.
+        void Bind(Button[] buttons, float y, string[] labels, int selected, Action<int> choose)
         {
-            for (int i = 0; i < options.Length; i++)
-                options[i].image.color = i == active ? new Color(.46f, .32f, .16f) : RowColor;
+            bool cycle = labels.Length > 2;
+            for (int i = 0; i < buttons.Length; ++i)
+            {
+                var button = buttons[i];
+                button.onClick.RemoveAllListeners();
+                button.gameObject.SetActive(i < labels.Length);
+                if (i >= labels.Length) continue;
+                Place((RectTransform)button.transform, cycle ? (i == 0 ? -97 : 84) : -41 + i * 180,
+                    y, cycle ? (i == 0 ? 60 : 284) : 172, 44);
+                var text = button.GetComponentInChildren<TMP_Text>();
+                text.richText = false;
+                text.enableAutoSizing = true;
+                text.fontSizeMin = 12;
+                text.fontSizeMax = 22;
+                text.text = cycle ? (i == 0 ? "‹" : labels[selected] + "  ›") : labels[i];
+                button.image.color = (cycle ? i == 1 : i == selected) ? new Color(.46f,.32f,.16f) : RowColor;
+                int next = cycle ? (selected + (i == 0 ? -1 : 1) + labels.Length) % labels.Length : i;
+                button.onClick.AddListener(() => { if (CurrentForm() && CanChoose) choose(next); });
+            }
         }
         void UpdateOptions()
         {
-            if (!CurrentForm()) return;
-            Mark(races, race);
-            Mark(genders, gender);
-            Mark(classes, classId == 9 ? 1 : 0);
-            classLabel.text = race == 0 ? "Human Warrior" : "Dwarf";
-            classes[1].gameObject.SetActive(race == 0);
-            preview.Show(race == 0 ? "Human" : "Dwarf", gender == 0 ? "Male" : "Female", classId);
+            var byRace = choices.GroupBy(s => s.Race).ToArray();
+            var byGender = choices.Where(s => s.Race == current.Race).GroupBy(s => s.Gender).ToArray();
+            var starts = choices.Where(s => s.Race == current.Race && s.Gender == current.Gender).ToArray();
+            Bind(races,104,byRace.Select(g=>g.First().RaceName).ToArray(),Array.FindIndex(byRace,g=>g.Key==current.Race),
+                i => { if (current.Race != byRace[i].Key) current = byRace[i].OrderByDescending(s=>s.Gender==current.Gender).First(); UpdateOptions(); });
+            Bind(genders,51,byGender.Select(g=>g.First().GenderName).ToArray(),Array.FindIndex(byGender,g=>g.Key==current.Gender),
+                i => { current = byGender[i].OrderByDescending(s=>s.ClassId==current.ClassId).First(); UpdateOptions(); });
+            Bind(classes,-2,starts.Select(s=>s.ClassName).ToArray(),Array.FindIndex(starts,s=>s.ClassId==current.ClassId),
+                i => { current = starts[i]; UpdateOptions(); });
+            preview.Show(current.RaceName,current.GenderName,current.ClassId,current.Key);
         }
-        races[0].onClick.AddListener(() => { if (race != 0) { race = 0; classId = 0; UpdateOptions(); } });
-        races[1].onClick.AddListener(() => { race = 1; classId = 16; UpdateOptions(); });
-        genders[0].onClick.AddListener(() => { gender = 0; UpdateOptions(); });
-        genders[1].onClick.AddListener(() => { gender = 1; UpdateOptions(); });
-        classes[0].onClick.AddListener(() => { classId = race == 0 ? 0 : 16; UpdateOptions(); });
-        classes[1].onClick.AddListener(() => { classId = 9; UpdateOptions(); });
         UpdateOptions();
 
         var caption = Label("Name label", panel, "Character name (3–32 letters)", 19);
@@ -615,7 +646,7 @@ public class LoginManager : MonoBehaviour
                 nameField.ActivateInputField();
                 return;
             }
-            var draft = new CharacterDraft(race, gender, classId, nameField.text);
+            var draft = new CharacterDraft(current.Race, current.Gender, current.ClassId, nameField.text);
             if (!characterChoice.TrySetResult((null, draft))) return;
             creationForm.interactable = false;
             selectionStatus.text = "Creating " + draft.Name + ".";
@@ -644,7 +675,7 @@ public class LoginManager : MonoBehaviour
         selectedRow = background;
         background.color = new Color(.43f, .33f, .16f);
         highlightedCharacter = character;
-        preview.Show(character.Race, character.Gender, character.ClassId);
+        preview.Show(character.Race, character.Gender, character.ClassId, Catalog.Body(character.Race, character.Gender));
     }
 
     private void Column(RectTransform row, string title, string value, float left, float right)
@@ -729,6 +760,7 @@ public class LoginManager : MonoBehaviour
         characterChoice = null;
         highlightedCharacter = null;
         roster = null;
+        metadata = null;
         creationForm = null;
         attempt?.Cancel();
         loginSession?.Dispose();

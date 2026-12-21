@@ -12,7 +12,6 @@ public sealed class CharacterSelectionPreview : MonoBehaviour, IDragHandler
     private const int StageLayer = 30; // Reserved for the off-world portrait stage.
     private RawImage portrait;
     private TMP_Text notice;
-    private GameObject humanMale;
     [Serializable]
     public sealed class Variant
     {
@@ -34,17 +33,15 @@ public sealed class CharacterSelectionPreview : MonoBehaviour, IDragHandler
 
     internal void Initialize(TMP_Text message, Variant[] models)
     {
-        humanMale = Resources.Load<GameObject>("Prelude/HumanMalePortrait");
         variants = models;
         notice = message;
         portrait = gameObject.AddComponent<RawImage>();
         portrait.enabled = false;
     }
 
-    private GameObject Resolve(string race, string gender, int classId)
+    private GameObject Resolve(string race, string gender, int classId, string key)
     {
-        GameObject fallback = Matches(race, "Human") && Matches(gender, "Male") ? humanMale : null;
-        if (CharacterEquipmentVisual.IsMaleDwarf(race, gender)) fallback = CharacterEquipmentVisual.MaleDwarfPrefab;
+        GameObject fallback = BodyRegistry.Preview(key);
         if (variants != null)
             foreach (var entry in variants)
             {
@@ -55,9 +52,9 @@ public sealed class CharacterSelectionPreview : MonoBehaviour, IDragHandler
         return fallback;
     }
 
-    internal void Show(string race, string gender, int classId)
+    internal void Show(string race, string gender, int classId, string key = null)
     {
-        var prefab = Resolve(race, gender, classId);
+        var prefab = Resolve(race, gender, classId, key ?? CharacterCatalog.Legacy.Body(race, gender));
         if (model && shownPrefab == prefab) return;
         ClearModel();
         if (!prefab)

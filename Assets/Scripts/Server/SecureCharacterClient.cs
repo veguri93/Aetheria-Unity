@@ -57,7 +57,7 @@ internal static class SecureCharacterClient
             deadline.CancelAfter(TimeSpan.FromSeconds(20));
             bool creating = draft != null;
             budget.Spend(creating ? (ushort)112 : (ushort)108);
-            if (creating) await SendCreationAsync(stream, draft, deadline.Token).ConfigureAwait(false);
+            if (creating) await SendCreationAsync(stream, draft, deadline.Token, budget.Catalog).ConfigureAwait(false);
             else await SendChoiceAsync(stream, selection.Id, deadline.Token).ConfigureAwait(false);
             byte result = Result(await reply.ConfigureAwait(false), creating);
             CharacterSummary[] roster = null;
@@ -107,10 +107,9 @@ internal static class SecureCharacterClient
         return stream.WriteAsync(frame, 0, frame.Length, token);
     }
 
-    internal static Task SendCreationAsync(Stream stream, CharacterDraft draft, CancellationToken token)
+    internal static Task SendCreationAsync(Stream stream, CharacterDraft draft, CancellationToken token, CharacterCatalog catalog = null)
     {
-        if (!CharacterDraft.ValidName(draft.Name) || draft.Gender > 1 ||
-            !(draft.Race == 0 && (draft.ClassId == 0 || draft.ClassId == 9) || draft.Race == 1 && draft.ClassId == 16))
+        if (!CharacterDraft.ValidName(draft.Name) || !(catalog ?? CharacterCatalog.Legacy).Allows(draft.Race, draft.Gender, draft.ClassId))
             throw new ArgumentException("Invalid character creation request.");
         byte[] name = Utf8.GetBytes(draft.Name);
         using var buffer = new MemoryStream();

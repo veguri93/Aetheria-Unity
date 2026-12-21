@@ -17,6 +17,7 @@ public class GameServerConnection : MonoBehaviour
     private GameplayChannel channel;
     private bool secure;
     private OwnerPoseState ownerPose;
+    internal CharacterViews Views { get; private set; }
     private bool ready;
     private readonly List<Behaviour> gatedControls = new List<Behaviour>();
     public bool IsConnected => ready && channel != null && channel.Open;
@@ -86,7 +87,7 @@ public class GameServerConnection : MonoBehaviour
         component.enabled = false;
     }
 
-    internal void InstallSecure(GameplayChannel admitted, List<ClientPacket> initial, CharacterSummary selected)
+    internal void InstallSecure(GameplayChannel admitted, List<ClientPacket> initial, CharacterSummary selected, PublicMetadata metadata = null)
     {
         if (!isActiveAndEnabled || channel != null || connecting != null || !admitted.Open)
             throw new InvalidOperationException("Gameplay connection is unavailable.");
@@ -99,8 +100,18 @@ public class GameServerConnection : MonoBehaviour
         try
         {
             PlayerProgressUI.Instance?.ResetProgress();
-            if (CharacterEquipmentVisual.IsMaleDwarf(selected.Race, selected.Gender))
-                LocalPlayer.Instance.GetComponent<CharacterEquipmentVisual>().UseMaleDwarf();
+            if (admitted.Capabilities.Views)
+            {
+                var spawn = initial.Single(p => p.Type == 7);
+                int id = int.Parse(Encoding.UTF8.GetString(spawn.Data).Split('|')[0], System.Globalization.CultureInfo.InvariantCulture);
+                Views = new CharacterViews(id, metadata);
+                // Resolve the shell before the first equipment snapshot, even if 7 arrives later.
+                var owner = initial.FirstOrDefault(p => p.Type == 140 && Encoding.UTF8.GetString(p.Data).StartsWith("1|owner|", StringComparison.Ordinal));
+                if (owner == null) throw new InvalidDataException("Missing owner identity.");
+                Views.Receive(owner);
+            }
+            else BodyRegistry.Apply(LocalPlayer.Instance.gameObject,
+                (metadata?.Active ?? CharacterCatalog.Legacy).Body(selected.Race, selected.Gender), selected.Name);
             foreach (var packet in initial)
             {
                 if (channel != admitted || !admitted.Open) throw new IOException("Entry session ended.");
@@ -150,6 +161,7 @@ public class GameServerConnection : MonoBehaviour
         channel = null;
         ready = false;
         ownerPose = null;
+        Views = null;
         active.Dispose();
         WarehouseWindow.Disconnect();
         NpcHtmlWindow.Instance?.Hide();
@@ -190,6 +202,7 @@ public class GameServerConnection : MonoBehaviour
         channel = null;
         ready = false;
         ownerPose = null;
+        Views = null;
         active?.Dispose();
         connecting?.Dispose();
         connecting = null;
@@ -206,6 +219,12 @@ public class GameServerConnection : MonoBehaviour
         var route = secure ? active.Capabilities.Classify(packet.Type, stage)
             : packet.Type >= 115 ? new EntryCapabilities(active.Potions != null, active.MonsterSync).Classify(packet.Type, stage)
             : EntryCapabilities.Route.Gameplay;
+        if (route == EntryCapabilities.Route.View)
+        {
+            if (Views == null) throw new InvalidDataException("Missing character view session.");
+            Views.Receive(packet);
+            return;
+        }
         if (route == EntryCapabilities.Route.SkillPoints)
         {
             var points = active.Points ?? throw new InvalidDataException("Missing SP session.");

@@ -14,7 +14,8 @@ internal static class PlayerWeaponAppearancePacketHandler
         if (!int.TryParse(payload.Substring(0, separator), NumberStyles.None,
                 CultureInfo.InvariantCulture, out int sessionId) || sessionId == 0) return;
         string appearance = payload.Substring(separator + 1);
-        if (appearance == "body:Dwarf:Male")
+        var views = GameServerConnection.Instance?.Views;
+        if (views == null && appearance == "body:Dwarf:Male")
         {
             PlayerManager.Instance?.ShowMaleDwarf(sessionId);
             return;
@@ -22,6 +23,7 @@ internal static class PlayerWeaponAppearancePacketHandler
         if (!int.TryParse(appearance, NumberStyles.None,
                 CultureInfo.InvariantCulture, out int weaponTemplateId)) return;
 
-        PlayerManager.Instance?.UpdatePlayerWeapon(sessionId, weaponTemplateId);
+        if (views != null) views.Weapon(sessionId, weaponTemplateId);
+        else PlayerManager.Instance?.UpdatePlayerWeapon(sessionId, weaponTemplateId);
     }
 }

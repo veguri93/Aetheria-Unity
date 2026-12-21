@@ -64,6 +64,7 @@ public class PlayerManager : MonoBehaviour
         _remotePlayers.Add(
             playerId,
             remotePlayer);
+        GameServerConnection.Instance?.Views?.BindRemote(playerId);
 
         PlayerNameplate playerNameplate =
             playerObject.GetComponentInChildren<PlayerNameplate>();
@@ -112,6 +113,7 @@ public class PlayerManager : MonoBehaviour
 
     public void RemovePlayer(int playerId)
     {
+        GameServerConnection.Instance?.Views?.Forget(playerId);
         if (!_remotePlayers.TryGetValue(
                 playerId,
                 out RemotePlayer remotePlayer))

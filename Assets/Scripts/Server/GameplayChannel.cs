@@ -7,15 +7,16 @@ using System.Threading.Tasks;
 // Immutable for the selection, entry and gameplay lifetime of one TLS session.
 internal readonly struct EntryCapabilities
 {
-    private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133 }
-    private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units };
-    internal readonly bool Potions, Monsters, SkillPoints;
+    private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133, Views = 139 }
+    private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units, Option.Views };
+    internal readonly bool Potions, Monsters, SkillPoints, Views;
 
-    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false)
+    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false, bool views = false)
     {
         Potions = potions;
         Monsters = monsters;
         SkillPoints = skillPoints;
+        Views = views;
     }
 
     private bool Enabled(Option option) => option switch
@@ -24,6 +25,7 @@ internal readonly struct EntryCapabilities
         Option.Combat or Option.Effects => Monsters,
         Option.SkillPoints => SkillPoints,
         Option.Units => false,
+        Option.Views => Views,
         _ => false
     };
 
@@ -37,7 +39,7 @@ internal readonly struct EntryCapabilities
     }
 
     internal enum Stage { Snapshot, AwaitingBaseline, Playing }
-    internal enum Route { Gameplay, InitialPotion, Potion, Monster, Pose, SkillPoints }
+    internal enum Route { Gameplay, InitialPotion, Potion, Monster, Pose, SkillPoints, View }
 
     internal Route Classify(ushort id, Stage stage)
     {
@@ -63,6 +65,9 @@ internal readonly struct EntryCapabilities
             case 124 when Enabled(Option.Potions):
             case 125 when stage != Stage.Snapshot && Enabled(Option.Potions):
                 return Route.Potion;
+            case 140 when Views:
+            case 141 when Views:
+                return Route.View;
             case 129 when Enabled(Option.SkillPoints):
                 return Route.SkillPoints;
             case 127 when Enabled(Option.Combat):
@@ -79,8 +84,10 @@ internal sealed class SelectionBudget
     internal readonly EntryCapabilities Capabilities;
     private readonly int entryCost;
     private int remaining = 32;
-    internal SelectionBudget(EntryCapabilities capabilities)
+    internal readonly CharacterCatalog Catalog;
+    internal SelectionBudget(EntryCapabilities capabilities, CharacterCatalog catalog = null)
     {
+        Catalog = catalog ?? CharacterCatalog.Legacy;
         Capabilities = capabilities;
         entryCost = capabilities.EntryFrames().Length; // All opt-ins plus 110. Probe 114 is gameplay.
     }
