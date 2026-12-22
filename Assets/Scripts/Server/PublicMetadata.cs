@@ -14,6 +14,19 @@ internal sealed class PublicMetadata
 {
     internal const int Limit = 4194304, Capacity = 4091;
     internal readonly JsonElement Root;
+    readonly Dictionary<string,UnityEngine.Sprite> icons = new();
+    readonly HashSet<List<ItemVisualAsset>> registered = new();
+    internal void RegisterIcons(List<ItemVisualAsset> assets)
+    {
+        if (!registered.Add(assets)) return;
+        foreach(var asset in assets)
+            if(asset && asset.Definition is ItemVisualDefinition visual && visual.AuthoredIcon &&
+                Items.TryGetValue(visual.ItemId,out var row) && row.Text("iconKey") is string key && key.Length>0)
+                icons.TryAdd(key,visual.AuthoredIcon);
+    }
+    internal UnityEngine.Sprite Icon(int id) =>
+        Items.TryGetValue(id,out var row) && row.Text("iconKey") is string key &&
+        icons.TryGetValue(key,out var sprite) && sprite ? sprite : null;
     internal readonly string Revision;
     internal readonly CharacterCatalog Active, Preview;
 

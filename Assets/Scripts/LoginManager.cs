@@ -25,6 +25,8 @@ public class LoginManager : MonoBehaviour
     private bool requestMetadata = true;
     [SerializeField, Tooltip("Disable for servers without character views (139-141).")]
     private bool requestViews = true;
+    [SerializeField, Tooltip("Enable only on servers supporting Phase 11 training (142-145).")]
+    private bool requestTraining = true;
     private PublicMetadata metadata;
     private CharacterCatalog Catalog => metadata?.Active ?? CharacterCatalog.Legacy;
     public bool UseLegacyGameServerLogin => useLegacyGameServerLogin;
@@ -36,6 +38,7 @@ public class LoginManager : MonoBehaviour
     [SerializeField] private Texture2D characterArtwork;
     [SerializeField] private CharacterSelectionPreview.Variant[] previewModels;
     private CharacterSelectionPreview preview;
+    private TMP_Text classPath;
     private CharacterSummary[] roster;
     private CanvasGroup creationForm;
     private Button createCharacterButton;
@@ -384,7 +387,8 @@ public class LoginManager : MonoBehaviour
             }
             metadata = snapshot;
             var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync, skillPoints: true,
-                views: requestViews && (!requestMetadata || snapshot != null)), Catalog);
+                views: requestViews && (!requestMetadata || snapshot != null),
+                training: requestTraining && (!requestMetadata || snapshot != null)), Catalog);
             var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token, budget);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);
@@ -554,7 +558,11 @@ public class LoginManager : MonoBehaviour
         var back = ActionButton(panel, "Back", -1);
         Place((RectTransform)back.transform, -193, -209, 108, 52);
         back.onClick.AddListener(() => { if (CurrentRoster()) CloseList(); });
-        if (highlightedCharacter == null) preview.Hide();
+        if (highlightedCharacter == null)
+        {
+            classPath.text = "";
+            preview.Hide();
+        }
     }
 
     private bool CanChoose => characterChoice != null && !characterChoice.Task.IsCompleted;
@@ -619,6 +627,7 @@ public class LoginManager : MonoBehaviour
             Bind(classes,-2,starts.Select(s=>s.ClassName).ToArray(),Array.FindIndex(starts,s=>s.ClassId==current.ClassId),
                 i => { current = starts[i]; UpdateOptions(); });
             preview.Show(current.RaceName,current.GenderName,current.ClassId,current.Key);
+            classPath.text = Catalog.PathLabel(current.ClassId);
         }
         UpdateOptions();
 
@@ -665,6 +674,16 @@ public class LoginManager : MonoBehaviour
         var notice = Label("Preview status", area, "", 22);
         Stretch(notice.rectTransform);
         preview.Initialize(notice, previewModels);
+        classPath = Label("Class path", area, "", 20);
+        classPath.color = Gold;
+        classPath.enableAutoSizing = true;
+        classPath.fontSizeMin = 13;
+        classPath.fontSizeMax = 20;
+        classPath.overflowMode = TextOverflowModes.Ellipsis;
+        var header = classPath.rectTransform;
+        header.anchorMin = new Vector2(.04f, .9f);
+        header.anchorMax = new Vector2(.96f, 1);
+        header.offsetMin = header.offsetMax = Vector2.zero;
     }
 
     private static Color RowColor => new Color(.12f, .17f, .18f);
@@ -675,6 +694,7 @@ public class LoginManager : MonoBehaviour
         selectedRow = background;
         background.color = new Color(.43f, .33f, .16f);
         highlightedCharacter = character;
+        classPath.text = Catalog.PathLabel(character.ClassId);
         preview.Show(character.Race, character.Gender, character.ClassId, Catalog.Body(character.Race, character.Gender));
     }
 

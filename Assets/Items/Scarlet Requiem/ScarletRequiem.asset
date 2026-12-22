@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemVisualAsset
   definition:
     itemId: 3240
+    gripReference: 1002
     itemName: Scarlet Requiem
     type: Dagger
     description:

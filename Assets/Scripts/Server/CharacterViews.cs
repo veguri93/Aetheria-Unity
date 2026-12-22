@@ -112,8 +112,9 @@ internal sealed class CharacterViews
 
     readonly int owner;
     readonly Dictionary<int,Identity> actors = new();
-    readonly Dictionary<int,int> weapons = new();
-    readonly HashSet<int> bound = new();
+    readonly Dictionary<int,CharacterEquipmentVisual> bound = new();
+    internal Identity Owner => Find(owner);
+    internal static event Action RatingsChanged;
     internal PublicMetadata Metadata { get; private set; }
     internal long RatingsRevision { get; private set; }
     internal IReadOnlyList<double?> Ratings { get; private set; }
@@ -149,8 +150,12 @@ internal sealed class CharacterViews
                     values[i] = value;
                 }
             }
+            Require(!values[24].HasValue || values[24] >= 0 && values[24] <= float.MaxValue);
+            foreach (int i in new[]{14,16,18,20})
+                Require(!values[i].HasValue || values[i] >= 0 && values[i] <= 1);
             Ratings = Array.AsReadOnly(values);
             RatingsRevision = rev;
+            RatingsChanged?.Invoke();
             return;
         }
 
@@ -163,11 +168,17 @@ internal sealed class CharacterViews
             // No in-session body editor exists in v1. Careers and equipment can change.
             Require(next.Key == prior.Key && next.Catalog == prior.Catalog);
         }
-        if (next.Session == owner && Metadata?.Revision != next.Digest) Metadata = null;
+        bool invalidate = next.Session == owner && Metadata != null &&
+            (Metadata.Revision != next.Digest || next.Catalog != "legacy");
+        if (invalidate) Metadata = null;
         actors[next.Session] = next;
         if (next.Session == owner)
         {
-            if (bound.Add(owner)) BodyRegistry.Apply(LocalPlayer.Instance.gameObject,next.Key,"Your character");
+            if (LocalPlayer.Instance) Bind(LocalPlayer.Instance.gameObject, next, "Your character");
+            if (EquipmentUI.Instance && EquipmentUI.Instance.isActiveAndEnabled)
+                EquipmentUI.Instance.RefreshFromInventory();
+            if (invalidate)
+                foreach (var id in actors.Keys) BindRemote(id);
         }
         else BindRemote(next.Session);
     }
@@ -175,23 +186,37 @@ internal sealed class CharacterViews
     internal void BindRemote(int session)
     {
         if (session == owner || Find(session) is not Identity view || !PlayerManager.Instance ||
-            !PlayerManager.Instance.TryGetPlayer(session,out var actor) || !bound.Add(session)) return;
-        BodyRegistry.Apply(actor.gameObject,view.Key,actor.Name);
-        if (weapons.Remove(session,out int template)) PlayerManager.Instance.UpdatePlayerWeapon(session,template);
+            !PlayerManager.Instance.TryGetPlayer(session,out var actor)) return;
+        Bind(actor.gameObject,view,actor.Name);
     }
 
-    internal void Weapon(int session,int template)
+    void Bind(GameObject actor,Identity view,string name)
     {
-        if (session == owner) return;
-        if (bound.Contains(session)) PlayerManager.Instance?.UpdatePlayerWeapon(session,template);
-        else weapons[session] = template;
+        if (!actor.TryGetComponent<CharacterEquipmentVisual>(out var visual)) return;
+        if (!bound.TryGetValue(view.Session,out var prior) || prior != visual)
+        {
+            if (prior) prior.ClearAppearance();
+            BodyRegistry.Apply(actor,view.Key,name);
+            bound[view.Session] = visual;
+        }
+        visual.ApplyAppearance(view,Metadata);
+    }
+
+    internal void Clear()
+    {
+        foreach(var visual in bound.Values) if(visual) visual.ClearAppearance();
+        actors.Clear();
+        bound.Clear();
+        Ratings = null;
+        RatingsRevision = 0;
+        Metadata = null;
+        RatingsChanged?.Invoke();
     }
 
     internal void Forget(int id)
     {
         if (id == owner) return;
         actors.Remove(id);
-        bound.Remove(id);
-        weapons.Remove(id);
+        if (bound.Remove(id,out var visual) && visual) visual.ClearAppearance();
     }
 }

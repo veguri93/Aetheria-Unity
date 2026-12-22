@@ -13,6 +13,92 @@ public sealed class CharacterInfoUI : MonoBehaviour
     private PlayerProgressUI progress;
     private LocalPlayer player;
     private RectTransform experienceFill;
+    private RectTransform details, toggle;
+    private TMP_Text caption, labels, values;
+    private int page;
+    private static readonly string[] Names = {
+        "Max HP","Max MP","Max CP","Physical attack","Magical attack","Physical defense","Magical defense",
+        "Attack speed","Casting speed","Accuracy","Evasion","Physical critical chance","Physical critical damage",
+        "Magical critical chance","Magical critical damage","Shield block chance","Shield defense","Block reduction",
+        "HP regeneration","MP regeneration","CP regeneration","Movement speed","Attack range","Attack interval",
+        "Skill reuse duration","Might","Grace","Aether","Resolve","Outgoing damage","Outgoing factor","Incoming damage",
+        "Incoming factor","Healing done","Healing done factor","Healing received","Healing received factor"
+    };
+    internal static string Format(int i,double? number)
+    {
+        if (number is not double v) return "-";
+        string unit = i switch {
+            14 or 16 or 18 or 20 => "%",
+            15 or 17 or 27 or 33 or 35 or 37 or 39 => "x",
+            21 or 22 or 23 => " /s", 24 => " u/s", 25 => " u", 26 => " ms", _ => ""
+        };
+        if(unit=="%") v*=100;
+        return v.ToString("G8",CultureInfo.InvariantCulture)+unit;
+    }
+
+    private TMP_Text Label(RectTransform parent,string title,TextAlignmentOptions alignment)
+    {
+        var text = new GameObject(title,typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+        text.rectTransform.SetParent(parent,false);
+        text.rectTransform.anchorMin=Vector2.zero;
+        text.rectTransform.anchorMax=Vector2.one;
+        text.rectTransform.offsetMin=text.rectTransform.offsetMax=Vector2.zero;
+        text.font=levelValue.font;
+        text.fontSize=15;
+        text.alignment=alignment;
+        text.raycastTarget=false;
+        text.textWrappingMode=TextWrappingModes.NoWrap;
+        return text;
+    }
+
+    private void ShowRatings()
+    {
+        var r=GameServerConnection.Instance?.Views?.Ratings;
+        if(r==null) page=0;
+        if(!toggle && r!=null)
+        {
+            details=Bar((RectTransform)transform,"Final ratings",new Color(.065f,.075f,.09f,1));
+            details.offsetMin=new Vector2(10,8);
+            details.offsetMax=new Vector2(-10,-66);
+            details.GetComponent<UnityEngine.UI.Image>().raycastTarget=true;
+            labels=Label(details,"Rating names",TextAlignmentOptions.MidlineLeft);
+            values=Label(details,"Final values",TextAlignmentOptions.MidlineRight);
+            labels.margin=values.margin=new Vector4(12,0,12,0);
+            labels.lineSpacing=values.lineSpacing=18;
+            values.color=new Color(1,.83f,.51f);
+            toggle=Bar((RectTransform)transform,"Cycle ratings",new Color(.31f,.24f,.15f));
+            toggle.anchorMin=toggle.anchorMax=Vector2.up;
+            toggle.anchoredPosition=new Vector2(68,-32);
+            toggle.sizeDelta=new Vector2(106,30);
+            var image=toggle.GetComponent<UnityEngine.UI.Image>();
+            image.raycastTarget=true;
+            var button=toggle.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic=image;
+            button.onClick.AddListener(()=>{page=(page+1)%3; ShowRatings();});
+            caption=Label(toggle,"Page",TextAlignmentOptions.Center);
+        }
+        if(toggle) toggle.gameObject.SetActive(r!=null);
+        if(details) details.gameObject.SetActive(page!=0);
+        if(r==null) return;
+        caption.text=page==0?"Ratings >":page==1?"More >":"Overview";
+        if(page!=0)
+        {
+            int start=page==1?3:22, end=page==1?22:40;
+            var lines=new string[end-start];
+            for(int i=start;i<end;i++) lines[i-start]=Format(i,r[i]);
+            labels.text=string.Join("\n",Names,start-3,end-start);
+            values.text=string.Join("\n",lines);
+        }
+        TMP_Text[] fields={physicalAttackValue,magicAttackValue,physicalDefenseValue,magicDefenseValue,
+            attackSpeedValue,castingSpeedValue,accuracyValue,evasionValue,criticalRateValue};
+        for(int i=0;i<fields.Length;i++) fields[i].text=Format(i+6,r[i+6]);
+        movementValue.text=Format(24,r[24]);
+        mightValue.text=Format(28,r[28]); graceValue.text=Format(29,r[29]);
+        aetherValue.text=Format(30,r[30]); resolveValue.text=Format(31,r[31]);
+        hpValue.text=Number(stats&&stats.HasHealth?stats.CurrentHp:(int?)null)+" / "+Format(3,r[3]);
+        mpValue.text=Number(stats&&stats.HasMana?stats.CurrentMp:(int?)null)+" / "+Format(4,r[4]);
+        cpValue.text=Number(stats&&stats.HasCombatPoints?stats.CurrentCp:(int?)null)+" / "+Format(5,r[5]);
+    }
 
     private void Awake()
     {
@@ -43,6 +129,7 @@ public sealed class CharacterInfoUI : MonoBehaviour
     }
     private void OnEnable()
     {
+        CharacterViews.RatingsChanged+=Refresh;
         stats=GetComponentInParent<PlayerStatsUI>();
         if(!stats)stats=FindAnyObjectByType<PlayerStatsUI>(FindObjectsInactive.Include);
         progress=FindAnyObjectByType<PlayerProgressUI>(FindObjectsInactive.Include);
@@ -54,6 +141,8 @@ public sealed class CharacterInfoUI : MonoBehaviour
     }
     private void OnDisable()
     {
+        CharacterViews.RatingsChanged-=Refresh;
+        page=0;
         if(stats)stats.Changed-=Refresh;
         if(progress)progress.Changed-=Refresh;
         if(player)player.GuildChanged-=OnGuild;
@@ -88,7 +177,7 @@ public sealed class CharacterInfoUI : MonoBehaviour
         attackSpeedValue.text=Number(known?stats.AttackSpeed:(int?)null);castingSpeedValue.text=Number(known?stats.CastingSpeed:(int?)null);
         accuracyValue.text=Rating(stats?stats.Accuracy:null);
         evasionValue.text=Rating(stats?stats.Evasion:null);
-        // No authoritative final values exist for these fields yet. Never substitute template or client movement values.
         criticalRateValue.text=movementValue.text=pvpValue.text=pkValue.text="—";
+        ShowRatings();
     }
 }

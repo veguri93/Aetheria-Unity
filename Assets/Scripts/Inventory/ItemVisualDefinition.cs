@@ -24,6 +24,10 @@ public class ItemVisualDefinition
     [SerializeField]
     private GameObject prefab;
 
+    [Tooltip("Reuse the local transform of this authored weapon when equipping the visual prefab.")]
+    [SerializeField] private int gripReference;
+    internal int GripReference => gripReference;
+
     [Header("Ground Drop Visual")]
 
     [SerializeField]
@@ -36,10 +40,12 @@ public class ItemVisualDefinition
     private Vector3 groundScale = Vector3.one;
 
     public int ItemId => itemId;
-    public string ItemName => string.IsNullOrWhiteSpace(itemName) ? "Item #" + itemId : itemName;
-    public string Type => type;
-    public string Description => description;
-    public Sprite Icon => icon ? icon : RegistryDisplay.Neutral;
+    public string ItemName => EquipmentDetails.Item(itemId).Text("name") ??
+        (string.IsNullOrWhiteSpace(itemName) ? "Item #" + itemId : itemName);
+    public string Type => EquipmentDetails.Item(itemId).Text("category") ?? type;
+    public string Description => EquipmentDetails.Item(itemId).Text("description") ?? description;
+    internal Sprite AuthoredIcon => icon;
+    public Sprite Icon => icon ? icon : EquipmentDetails.Catalog?.Icon(itemId) ?? RegistryDisplay.Neutral;
     internal static ItemVisualDefinition Unresolved(int id) => new ItemVisualDefinition
     {
         itemId = id, type = string.Empty, description = "Item details unavailable."

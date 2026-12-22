@@ -36,6 +36,8 @@ public class SkillShortcutSlotUI :
     private GameObject dragIconObject;
 
     private bool dragDropHandled;
+    private bool unavailable;
+    private long dragRevision;
 
     public int SlotNumber =>
         slotNumber;
@@ -214,6 +216,11 @@ public class SkillShortcutSlotUI :
         referenceId =
             id;
 
+        unavailable = type==ShortcutType.Skill && TrainingSession.Current is TrainingSession session &&
+            !session.Allows(slotNumber,id);
+        if(icon) icon.color=unavailable ? new Color(.42f,.42f,.42f,.72f) : Color.white;
+        if(keyText) keyText.text=(slotNumber<=12 ? $"F{slotNumber}" : "")+(unavailable ? " OFF" : "");
+
         SetIcon(
             sprite);
 
@@ -250,6 +257,8 @@ public class SkillShortcutSlotUI :
 
     public void ClearShortcut()
     {
+        unavailable=false;
+        if(keyText) keyText.text=slotNumber<=12 ? $"F{slotNumber}" : "";
         if (potionFeedback) potionFeedback.enabled = false;
         shortcutType =
             ShortcutType.None;
@@ -304,6 +313,11 @@ public class SkillShortcutSlotUI :
 
         if (dragSource is SkillShortcutSlotUI sourceSlot)
         {
+            if(sourceSlot.unavailable || sourceSlot.dragRevision!=(TrainingSession.Current?.Revision??0) || unavailable)
+            {
+                sourceSlot.dragDropHandled=true;
+                return;
+            }
             HandleShortcutSlotDrop(
                 sourceSlot);
 
@@ -398,8 +412,9 @@ public class SkillShortcutSlotUI :
     public void OnBeginDrag(
         PointerEventData eventData)
     {
-        if (!HasShortcut)
+        if (!HasShortcut || unavailable)
             return;
+        dragRevision=TrainingSession.Current?.Revision??0;
 
         if (rootCanvas == null)
             return;
@@ -457,6 +472,7 @@ public class SkillShortcutSlotUI :
     public void OnEndDrag(
         PointerEventData eventData)
     {
+        if(!dragIconObject) return;
         if (dragIconObject != null)
         {
             Destroy(
@@ -469,7 +485,7 @@ public class SkillShortcutSlotUI :
         if (!HasShortcut)
             return;
 
-        if (dragDropHandled)
+        if (dragDropHandled || unavailable || dragRevision!=(TrainingSession.Current?.Revision??0))
             return;
 
         ClearShortcut();

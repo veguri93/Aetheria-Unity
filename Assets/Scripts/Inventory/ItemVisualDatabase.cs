@@ -24,9 +24,16 @@ public class ItemVisualDatabase : ScriptableObject
                 continue;
 
             definition = asset.Definition;
+            EquipmentDetails.Catalog?.RegisterIcons(itemAssets);
             return true;
         }
 
+        if (EquipmentDetails.Catalog is PublicMetadata data && data.Items.ContainsKey(itemId))
+        {
+            data.RegisterIcons(itemAssets);
+            definition = ItemVisualDefinition.Unresolved(itemId);
+            return true;
+        }
         definition = null;
         return false;
     }

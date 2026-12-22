@@ -113,7 +113,7 @@ public class PlayerInteraction : MonoBehaviour
     internal bool CanRequestSkill(int id, out SkillClientData skill)
     {
         skill = null;
-        return skillDatabase && ClientSkillBook.HasSkill(id) &&
+        return TrainingSession.Current?.Ready!=false && skillDatabase && ClientSkillBook.HasSkill(id) &&
             skillDatabase.TryGetSkill(id, out skill) && skill.CanActivate;
     }
 
@@ -122,10 +122,13 @@ public class PlayerInteraction : MonoBehaviour
         int skillId)
     {
         if (!CanRequestSkill(skillId, out var skill)) return;
+        if(slotNumber>0 && TrainingSession.Current is TrainingSession training && !training.Allows(slotNumber,skillId)) return;
 
         switch (skill.TargetType)
         {
             case SkillClientTargetType.SELF:
+            case SkillClientTargetType.AREA:
+            case SkillClientTargetType.PARTY:
                 {
                     GameServerConnection.Instance?
                         .SendSkillUseRequest(

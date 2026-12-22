@@ -122,5 +122,5 @@ public sealed class TargetInfoUI : MonoBehaviour
         healthFill.fillAmount = amount;
         transition = null;
     }
-    private void OnValidate() { if (panel && healthRow && guildText) Layout(); }
+    private void OnValidate() { if (!Application.isPlaying && panel && healthRow && guildText) Layout(); }
 }

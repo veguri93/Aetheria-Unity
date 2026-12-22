@@ -53,6 +53,16 @@ public class NpcHtmlWindow : MonoBehaviour
     Npc _npc;
     float _sentAt;
     bool _waiting;
+    HashSet<string> _allowed;
+    string _body;
+    readonly List<NpcDialogueMarkup.Option> _navigation=new();
+    List<TrainingSession.Offer> _offers;
+    TrainingSession _training;
+    long _balance;
+    int _pageIndex;
+    bool _consumed;
+    string _confirmation;
+    const int PageSize=5;
     public int NpcObjectId => _npcObjectId;
     public int NpcTemplateId => _npcTemplateId;
 
@@ -114,29 +124,126 @@ public class NpcHtmlWindow : MonoBehaviour
             var parent = transform.parent as RectTransform;
             panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, parent ? Mathf.Min(520, parent.rect.width - 32) : 520);
         }
-        var allowed = new HashSet<string>(Decode(p[7]).Split('\n'));
-        _contentText.text = NpcDialogueMarkup.Text(html);
+        _allowed = new HashSet<string>(Decode(p[7]).Split('\n'));
+        _body = NpcDialogueMarkup.Text(html);
+        _offers=null;
+        _training=TrainingSession.Current;
+        _consumed=false;
+        _confirmation=null;
+        _pageIndex=0;
+        _navigation.Clear();
         var options = NpcDialogueMarkup.Buttons(html);
         // Older scenes have no permanent close button. Reuse their styled action template.
         if (!_close && !options.Any(o => o.Action == "close" || o.Action == "close 0"))
-        { options.Add(new NpcDialogueMarkup.Option { Label = "Close", Action = "close" }); allowed.Add("close"); }
-        foreach (var option in options)
+        { options.Add(new NpcDialogueMarkup.Option { Label = "Close", Action = "close" }); _allowed.Add("close"); }
+        _navigation.AddRange(options);
+        Render();
+    }
+
+    void AddButton(string text,bool enabled,Action click)
+    {
+        var button = Instantiate(_buttonTemplate, _buttonContainer);
+        button.gameObject.SetActive(true);
+        button.onClick.RemoveAllListeners();
+        var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+        label.richText=false;
+        label.text=text;
+        button.interactable=enabled;
+        var layout=button.GetComponent<LayoutElement>();
+        if (layout) layout.preferredHeight=Mathf.Max(48,
+            label.GetPreferredValues(text,_responsiveLayout ? Mathf.Max(120,((RectTransform)transform).rect.width-84):390,0).y+20);
+        button.onClick.AddListener(()=>click());
+        _buttons.Add(button);
+    }
+
+    internal void TrainingOptions(TrainingSession session,int npc,string token,long balance,List<TrainingSession.Offer> offers)
+    {
+        if(session!=_training || npc!=_npcObjectId || token!=_token || _waiting || _consumed || !ValidNpc()) return;
+        _offers=offers;
+        _balance=balance;
+        _pageIndex=0;
+        _confirmation=null;
+        Render();
+    }
+
+    internal void UpdateTrainingBalance(long balance)
+    {
+        if(_offers==null || _consumed || !isActiveAndEnabled) return;
+        _balance=balance;
+        _contentText.text=Body();
+    }
+
+    internal void TrainingResult(int npc,string token,string message)
+    {
+        if(npc!=_npcObjectId || token!=_token) return;
+        _waiting=false;
+        _consumed=true;
+        _contentText.richText=false;
+        _contentText.text=message;
+        Status("Speak to the trainer again to refresh.");
+        ClearButtons();
+        AddButton("Close",true,Hide);
+        Layout();
+    }
+
+    string Body() => _offers==null ? _body :
+        _body+"\n\n<b>Training</b>    SP "+(PlayerProgressUI.Instance && PlayerProgressUI.Instance.PointsDisabled?"Disabled":_balance.ToString())+
+        (_offers.Count==0?"\nNo available training.":"\nEligibility is shown at page opening.");
+
+    void Render()
+    {
+        ClearButtons();
+        _confirmation=null;
+        _contentText.richText=true;
+        _contentText.text=Body();
+        string token=_token;
+        foreach(var option in _navigation)
         {
-            var button = Instantiate(_buttonTemplate, _buttonContainer);
-            button.gameObject.SetActive(true);
-            button.onClick.RemoveAllListeners();
-            var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
-            label.richText = false;
-            label.text = option.Label;
-            button.interactable = allowed.Contains(option.Action);
-            if (!button.interactable) label.text += " (unavailable)";
-            var layout = button.GetComponent<LayoutElement>();
-            if (layout) layout.preferredHeight = Mathf.Max(48,
-                label.GetPreferredValues(label.text, _responsiveLayout ? Mathf.Max(120, ((RectTransform)transform).rect.width - 84) : 390, 0).y + 20);
-            string action = option.Action, token = _token;
-            button.onClick.AddListener(() => Click(action, token));
-            _buttons.Add(button);
+            bool learn=option.Action.StartsWith("learnskill ",StringComparison.Ordinal);
+            if(learn && _training!=null) continue;
+            bool issued=_allowed.Contains(option.Action);
+            AddButton(option.Label+(issued?"":" (unavailable)"),issued,()=>{
+                if(learn) Confirm(option.Action,token,option.Label,null);
+                else Click(option.Action,token);
+            });
         }
+        if(_offers!=null)
+        {
+            if(_pageIndex>0) AddButton("Previous skills",true,()=>{_pageIndex--;Render();});
+            foreach(var o in _offers.Skip(_pageIndex*PageSize).Take(PageSize))
+            {
+                bool issued=_allowed.Contains(o.Action);
+                string label=SkillPresentation.OfferText(o);
+                if(o.Reason=="ready" && !issued) label+="\nNot issued on this page";
+                AddButton(label,issued && o.Reason=="ready",()=>Confirm(o.Action,token,label,o));
+            }
+            if((_pageIndex+1)*PageSize<_offers.Count) AddButton("More skills",true,()=>{_pageIndex++;Render();});
+        }
+        Layout();
+    }
+
+    void Confirm(string action,string token,string label,TrainingSession.Offer offer)
+    {
+        if(_waiting || _consumed || token!=_token || !_allowed.Contains(action) || !ValidNpc()) return;
+        if(_training!=TrainingSession.Current || _training!=null &&
+            (offer==null || offer.Reason!="ready" || !_offers.Contains(offer) || _training.Pending)) return;
+        _confirmation=action;
+        ClearButtons();
+        AddButton("Confirm "+(offer?.Current>0?"upgrade":"learning")+"\n"+label,true,()=>{
+            if(_confirmation!=action || token!=_token || _waiting || _consumed || !ValidNpc() ||
+                !GameServerConnection.Instance || !GameServerConnection.Instance.IsConnected ||
+                _training!=TrainingSession.Current || !_allowed.Contains(action)) return;
+            if(_training!=null && !_training.Begin(_npcObjectId,token,offer)) return;
+            _confirmation=null;
+            _consumed=true;
+            Click(action,token);
+        });
+        AddButton("Cancel",true,()=>{if(token==_token && !_consumed) Render();});
+        Layout();
+    }
+
+    void Layout()
+    {
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
         Canvas.ForceUpdateCanvases();
@@ -160,7 +267,7 @@ public class NpcHtmlWindow : MonoBehaviour
     static string Decode(string value) => System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(value));
     void Click(string action, string token)
     {
-        if (_waiting || token != _token || !ValidNpc()) return;
+        if (_waiting || token != _token || !ValidNpc() || !_allowed.Contains(action)) return;
         if (action == "close" || action == "close 0") { Hide(); return; }
         if ((action == "warehouse 1" || action == "warehouse 2") &&
             !WarehouseWindow.Begin(_npcObjectId, action == "warehouse 1" ? WarehouseSession.Deposit : WarehouseSession.Withdraw))
@@ -191,6 +298,11 @@ public class NpcHtmlWindow : MonoBehaviour
         WarehouseWindow.CancelOpening(_npcObjectId);
         if (_token.Length > 0) GameServerConnection.Instance?.SendNpcDialogueAction(_npcObjectId, _token, "close");
         _token = _requestId = "";
+        _offers=null;
+        _training=null;
+        _confirmation=null;
+        _allowed=null;
+        _navigation.Clear();
         _npcObjectId = _npcTemplateId = 0;
         _npc = null;
         _waiting = false;

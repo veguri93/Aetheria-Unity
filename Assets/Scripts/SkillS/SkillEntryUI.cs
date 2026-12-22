@@ -41,7 +41,7 @@ public class SkillEntryUI :
         ShortcutType.Skill;
 
     public int ShortcutReferenceId =>
-        skillId;
+        skill!=null && skill.CanActivate ? skillId : 0;
 
     public Sprite ShortcutIcon =>
         icon != null
@@ -265,7 +265,7 @@ public class SkillEntryUI :
 
         if (!HasSkill ||
             skill == null ||
-            IsPassive)
+            !skill.CanActivate)
         {
             return;
         }

@@ -25,7 +25,7 @@ public static class SkillReuseTracker
         float duration =
             durationMilliseconds / 1000f;
 
-        reuseStates[skillId] =
+        reuseStates[TrainingSession.Current?.Root(skillId) ?? skillId] =
             new ReuseState
             {
                 EndsAt =
@@ -36,6 +36,16 @@ public static class SkillReuseTracker
             };
     }
 
+    internal static void Sample(int root,long remainingMs)
+    {
+        if (remainingMs==0) { reuseStates.Remove(root); return; }
+        float seconds=remainingMs/1000f;
+        float duration=seconds;
+        if(reuseStates.TryGetValue(root,out var prior) && prior.EndsAt>Time.unscaledTime)
+            duration=Mathf.Max(duration,prior.Duration);
+        reuseStates[root]=new ReuseState{EndsAt=Time.unscaledTime+seconds,Duration=duration};
+    }
+
     public static bool TryGetReuse(
         int skillId,
         out float remaining,
@@ -43,6 +53,7 @@ public static class SkillReuseTracker
     {
         remaining = 0f;
         duration = 0f;
+        skillId=TrainingSession.Current?.Root(skillId) ?? skillId;
 
         if (!reuseStates.TryGetValue(
                 skillId,

@@ -7,16 +7,17 @@ using System.Threading.Tasks;
 // Immutable for the selection, entry and gameplay lifetime of one TLS session.
 internal readonly struct EntryCapabilities
 {
-    private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133, Views = 139 }
-    private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units, Option.Views };
-    internal readonly bool Potions, Monsters, SkillPoints, Views;
+    private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133, Views = 139, Training = 142 }
+    private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units, Option.Views, Option.Training };
+    internal readonly bool Potions, Monsters, SkillPoints, Views, Training;
 
-    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false, bool views = false)
+    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false, bool views = false, bool training = false)
     {
         Potions = potions;
         Monsters = monsters;
         SkillPoints = skillPoints;
         Views = views;
+        Training = training;
     }
 
     private bool Enabled(Option option) => option switch
@@ -26,6 +27,7 @@ internal readonly struct EntryCapabilities
         Option.SkillPoints => SkillPoints,
         Option.Units => false,
         Option.Views => Views,
+        Option.Training => Training,
         _ => false
     };
 
@@ -39,13 +41,17 @@ internal readonly struct EntryCapabilities
     }
 
     internal enum Stage { Snapshot, AwaitingBaseline, Playing }
-    internal enum Route { Gameplay, InitialPotion, Potion, Monster, Pose, SkillPoints, View }
+    internal enum Route { Gameplay, InitialPotion, Potion, Monster, Pose, SkillPoints, View, Training }
 
     internal Route Classify(ushort id, Stage stage)
     {
         // Keep the inbound direction explicit, even for the original low IDs.
         switch (id)
         {
+            case 143 when Training:
+            case 144 when Training && stage==Stage.Playing:
+            case 145 when Training && stage==Stage.Playing:
+                return Route.Training;
             case 4: case 5: case 6: case 7 when stage == Stage.Snapshot: case 8: case 12: case 13: case 14: case 15: case 16:
             case 18: case 19: case 20: case 23: case 24: case 25: case 26: case 28: case 29:
             case 31: case 32: case 34: case 36: case 37: case 38: case 39: case 40: case 41:
@@ -183,6 +189,7 @@ internal sealed class GameplayChannel : IDisposable
             await WriteAsync(token, requested.EntryFrames()).ConfigureAwait(false);
             var staged = requested.Potions ? new PotionSession() : null;
             var points = requested.SkillPoints ? new SkillPointSession() : null;
+            var training = requested.Training ? new TrainingSession() : null;
             var initial = new List<ClientPacket>();
             int buffered = 0;
             var stage = EntryCapabilities.Stage.Snapshot;
@@ -204,12 +211,15 @@ internal sealed class GameplayChannel : IDisposable
                         throw new LoginRejectedException("GameServer rejected world entry. Sign in again.");
                     if (staged != null && !staged.Ready) throw new InvalidDataException("Missing initial potion state.");
                     if (points != null && !points.Ready) throw new InvalidDataException("Missing initial SP state.");
+                    if (training!=null && !training.Ready) throw new InvalidDataException("Incomplete skill ownership.");
                     await WriteAsync(token, new byte[] { 3, 0, 114, 0, (byte)'1' }).ConfigureAwait(false);
                     stage = EntryCapabilities.Stage.AwaitingBaseline;
                 }
                 else
                 {
                     var route = requested.Classify(frame.Type, stage);
+                    if (training!=null && stage==EntryCapabilities.Stage.Snapshot && frame.Type is 40 or 36 or 143)
+                        training.ReadOwnership(frame,false);
                     if (route == EntryCapabilities.Route.SkillPoints)
                         points.Apply(frame);
                     else if (route == EntryCapabilities.Route.InitialPotion)

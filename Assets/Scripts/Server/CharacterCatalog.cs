@@ -49,6 +49,22 @@ internal sealed class CharacterCatalog
         Choices.Any(s => s.Race == race && s.Gender == gender && s.ClassId == id);
     internal string Title(int id) => Classes.TryGetValue(id, out var career) ? career.Name : "Class " + id;
 
+    internal string PathLabel(int id)
+    {
+        if (!Classes.TryGetValue(id, out var current)) return "";
+        var path = new Stack<string>();
+        // Parent levels strictly decrease during validation.
+        for (var step = current; ; )
+        {
+            path.Push(step.Name);
+            if (step.Parent is not int parent) break;
+            step = Classes[parent];
+        }
+        var next = Classes.Values.Where(c => c.Parent == id && c.Ready && c.Available)
+            .OrderBy(c => c.Id).Select(c => $"{c.Name} (Lv. {c.Minimum})").ToArray();
+        return string.Join(" > ", path) + (next.Length == 0 ? "" : "\nNext  " + string.Join("  /  ", next));
+    }
+
     internal string Body(string race, string gender)
     {
         foreach (var pair in Keys)

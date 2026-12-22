@@ -17,6 +17,8 @@ public class PlayerMovement : MonoBehaviour
     private bool _hasSpawned;
 
     public bool IsMoving => _isMoving;
+    internal float PredictionSpeed => GameServerConnection.Instance &&
+        GameServerConnection.Instance.Views?.Ratings?[24] is double speed ? (float)speed : _moveSpeed;
 
     [Header("Gravity")]
     [SerializeField] private float _gravity = -20f;
@@ -72,9 +74,7 @@ public class PlayerMovement : MonoBehaviour
                 _rotationSpeed * Time.deltaTime);
 
         _controller.Move(
-            direction *
-            _moveSpeed *
-            Time.deltaTime);
+            direction * Mathf.Min(distance, PredictionSpeed * Time.deltaTime));
     }
 
     private void ApplyGravity()

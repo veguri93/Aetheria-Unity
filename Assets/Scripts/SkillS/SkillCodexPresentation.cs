@@ -50,8 +50,10 @@ public sealed class SkillCodexPresentation : MonoBehaviour
         if(SelectedSkillId>0&&ClientSkillBook.HasSkill(SelectedSkillId)&&database.DisplaySkill(SelectedSkillId) is SkillClientData value&&(value.OperateType==SkillClientOperateType.P)==passivePage)selected=value;
         if(selected==null)SelectedSkillId=0;
         foreach(var view in GetComponentsInChildren<SkillCodexEntryView>(true))view.RefreshSelection();
+        skillName.richText=description.richText=false;
         skillName.text=selected!=null?selected.DisplayName:"Your arcane repertoire";
-        metadata.text=selected?.IsUnresolved==true ? "DETAILS UNAVAILABLE" : selected!=null?(passivePage?"PASSIVE":"ACTIVE")+"  /  "+TargetLabel(selected.TargetType):"SKILLS & PASSIVES";
+        metadata.text=selected?.IsUnresolved==true ? "DETAILS UNAVAILABLE" : selected!=null?
+            (passivePage?"PASSIVE":selected.OperateType==SkillClientOperateType.T?"TOGGLE":"ACTIVE")+"  /  "+TargetLabel(selected.TargetType):"SKILLS & PASSIVES";
         description.text=selected!=null?selected.Description:"Select a skill to study its inscription.\n\nActive skills keep their existing click-to-use and shortcut-drag behavior.";
         detailIcon.sprite=selected?.Icon;detailIcon.gameObject.SetActive(detailIcon.sprite!=null);
         float nameHeight=Mathf.Max(52,skillName.GetPreferredValues(skillName.text,240,0).y);

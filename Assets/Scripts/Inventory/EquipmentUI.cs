@@ -36,6 +36,18 @@ public class EquipmentUI : MonoBehaviour
 
     public void RefreshFromInventory()
     {
+        var owner = GameServerConnection.Instance?.Views?.Owner;
+        if (owner != null)
+        {
+            foreach (var pair in _slots)
+            {
+                int i = (int)pair.Key - 1;
+                if (owner.Templates[i] > 0) EquipItem(owner.Objects[i],owner.Templates[i],pair.Key);
+                else pair.Value.Clear();
+                pair.Value.SetBlocked((owner.Blocked & (1 << i)) != 0);
+            }
+            return;
+        }
         foreach (EquipmentSlotUI slotUI in _slots.Values)
             slotUI.Clear();
 
@@ -94,6 +106,8 @@ public class EquipmentUI : MonoBehaviour
         InventoryUI.InterruptTooltips();
         if (ClientInventory.TryGetItem(objectId, out var item) && item.ItemId == itemId)
             ItemTooltipUI.Instance?.Show(_itemVisualDatabase.DisplayItem(itemId), itemRect, item);
+        else if (GameServerConnection.Instance?.Views?.Owner != null)
+            ItemTooltipUI.Instance?.Show(_itemVisualDatabase.DisplayItem(itemId), itemRect, null);
     }
 
     public void UnequipItem(EquipmentSlot slot)

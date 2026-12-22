@@ -23,7 +23,7 @@ internal static class PlayerWeaponAppearancePacketHandler
         if (!int.TryParse(appearance, NumberStyles.None,
                 CultureInfo.InvariantCulture, out int weaponTemplateId)) return;
 
-        if (views != null) views.Weapon(sessionId, weaponTemplateId);
-        else PlayerManager.Instance?.UpdatePlayerWeapon(sessionId, weaponTemplateId);
+        // Extended sessions always receive complete views. A revisionless echo cannot override one.
+        if (views == null) PlayerManager.Instance?.UpdatePlayerWeapon(sessionId, weaponTemplateId);
     }
 }

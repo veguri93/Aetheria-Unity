@@ -210,7 +210,7 @@ static class CatalogChecks
         Reject(()=>views.Receive(P(140,Owner(3,1).Replace("owner|41","owner|42"))),"wrong owner");
         Reject(()=>views.Receive(P(140,Other(72).Replace("|0|"+empty,"|64|"+empty))),"invalid blocked layout");
         Reject(()=>views.Receive(P(141,rating.Replace("|4|623","|5|NaN"))),"nonfinite rating");
-        Send(140,Other(72));Send(116,"72|1001");Send(4,"72|Luna||1|500|4");
+        Send(140,Other(72).Replace(empty,"0,0,0,0,0,1001,0,0,0,0,0,0,0,0"));Send(116,"72|1001");Send(4,"72|Luna||1|500|4");
         bool Dwarf(int id)=>PlayerManager.Instance.TryGetPlayer(id,out var remote)&&Field<Animator>(remote.GetComponent<CharacterEquipmentVisual>(),"dwarfAnimator");
         Check(Dwarf(72),"remote body before spawn");
         Send(4,"73|Mira||2|500|4");Send(140,Other(73));
@@ -219,10 +219,14 @@ static class CatalogChecks
         var visual=dwarf.GetComponent<CharacterEquipmentVisual>();
         var weapon=(GameObject)typeof(CharacterEquipmentVisual).GetMethod("FindWeapon",Flags).Invoke(visual,new object[]{1001});
         Check(weapon.activeInHierarchy,"deferred numeric weapon");
+        Send(140,Other(72).Replace("|72|1|","|72|2|"));
         Send(116,"72|0");Check(!weapon.activeSelf,"numeric unequip");
+        GearChecks.Run(snapshot,views,Send,rating,visual);
         Send(5,"72");Check(views.Find(72)==null,"forget on despawn");
-        Send(140,Owner(3,1).Replace(snapshot.Revision,"-"));Check(views.Metadata==null,"digest mismatch detaches metadata");
+        Send(140,Owner(12,1).Replace(snapshot.Revision,"-"));Check(views.Metadata==null,"digest mismatch detaches metadata");
         c.enabled=false;Check(c.Views==null&&!first.Open,"disconnect");
+        PlayerManager.Instance.TryGetPlayer(73,out var legacy);
+        GearChecks.Legacy(Feed,legacy.GetComponent<CharacterEquipmentVisual>());
         c.enabled=true;Login();Check(c.Views.Find(41).Version==1&&c.Views.Find(73)==null,"fresh revisions on reconnect");
         BodyRegistry.Apply(LocalPlayer.Instance.gameObject,BodyRegistry.Key(1,0),"Local");
         Check(Field<Animator>(LocalPlayer.Instance.GetComponent<CharacterEquipmentVisual>(),"dwarfAnimator"),"local dwarf binding");

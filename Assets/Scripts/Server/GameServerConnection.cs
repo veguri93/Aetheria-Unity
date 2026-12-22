@@ -18,6 +18,18 @@ public class GameServerConnection : MonoBehaviour
     private bool secure;
     private OwnerPoseState ownerPose;
     internal CharacterViews Views { get; private set; }
+    internal TrainingSession Training { get; private set; }
+    private PublicMetadata legacyMetadata;
+    internal PublicMetadata ItemCatalog => Views != null ? Views.Metadata : legacyMetadata;
+    private void ReleaseViews()
+    {
+        if (Training!=null && NpcHtmlWindow.Instance) NpcHtmlWindow.Instance.Hide();
+        Training=null;
+        var old = Views;
+        Views = null;
+        legacyMetadata = null;
+        old?.Clear();
+    }
     private bool ready;
     private readonly List<Behaviour> gatedControls = new List<Behaviour>();
     public bool IsConnected => ready && channel != null && channel.Open;
@@ -97,6 +109,8 @@ public class GameServerConnection : MonoBehaviour
         ownerPose = new OwnerPoseState();
         secure = true;
         channel = admitted;
+        Training = admitted.Capabilities.Training ? new TrainingSession() : null;
+        legacyMetadata = admitted.Capabilities.Views ? null : metadata;
         try
         {
             PlayerProgressUI.Instance?.ResetProgress();
@@ -161,7 +175,7 @@ public class GameServerConnection : MonoBehaviour
         channel = null;
         ready = false;
         ownerPose = null;
-        Views = null;
+        ReleaseViews();
         active.Dispose();
         WarehouseWindow.Disconnect();
         NpcHtmlWindow.Instance?.Hide();
@@ -202,7 +216,7 @@ public class GameServerConnection : MonoBehaviour
         channel = null;
         ready = false;
         ownerPose = null;
-        Views = null;
+        ReleaseViews();
         active?.Dispose();
         connecting?.Dispose();
         connecting = null;
@@ -219,6 +233,11 @@ public class GameServerConnection : MonoBehaviour
         var route = secure ? active.Capabilities.Classify(packet.Type, stage)
             : packet.Type >= 115 ? new EntryCapabilities(active.Potions != null, active.MonsterSync).Classify(packet.Type, stage)
             : EntryCapabilities.Route.Gameplay;
+        if (Training!=null && (route==EntryCapabilities.Route.Training || packet.Type is 36 or 40))
+        {
+            Training.Receive(packet);
+            return;
+        }
         if (route == EntryCapabilities.Route.View)
         {
             if (Views == null) throw new InvalidDataException("Missing character view session.");
@@ -230,6 +249,7 @@ public class GameServerConnection : MonoBehaviour
             var points = active.Points ?? throw new InvalidDataException("Missing SP session.");
             points.Apply(packet);
             if (channel == active && active.Open) PlayerProgressUI.Instance?.SetPoints(points);
+            if (Training!=null) NpcHtmlWindow.Instance?.UpdateTrainingBalance(points.Balance);
             return;
         }
         if (route == EntryCapabilities.Route.Monster)
@@ -655,7 +675,7 @@ public class GameServerConnection : MonoBehaviour
 
             var actor = LocalPlayer.Instance ? LocalPlayer.Instance.GetComponent<PlayerInteraction>() : null;
             if (!actor || !actor.CanRequestSkill(skillId, out var skill) ||
-                (skill.TargetType == SkillClientTargetType.SELF) != isSelf) return;
+                skill.SelfAnchor != isSelf) return;
 
             if (isSelf)
             {
@@ -957,43 +977,6 @@ public class GameServerConnection : MonoBehaviour
         }
     }
 
-    public async void SendSkillLearnRequest(
-    int npcObjectId,
-    int skillId)
-    {
-        try
-        {
-            if (!IsConnected)
-            {
-                return;
-            }
-
-            if (npcObjectId <= 0 ||
-                skillId <= 0)
-            {
-                return;
-            }
-
-            string data =
-                string.Join(
-                    "|",
-                    npcObjectId,
-                    skillId);
-
-            byte[] packet =
-                BuildPacket(
-                    57,
-                    data);
-
-            await WriteAsync(packet);
-        }
-        catch (System.Exception ex)
-        {
-            Debug.LogError(
-                $"Failed to send skill learn request: " +
-                $"{ex.Message}");
-        }
-    }
     public async void SendGuildCreateRequest(
     int npcObjectId,
     string guildName)

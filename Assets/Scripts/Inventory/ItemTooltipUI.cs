@@ -40,6 +40,7 @@ public class ItemTooltipUI : MonoBehaviour
 
     private Color normalDescription;
     private bool normalRichText;
+    private bool descriptionRichText;
 
     private void Awake()
     {
@@ -49,6 +50,7 @@ public class ItemTooltipUI : MonoBehaviour
         Instance = this;
         normalDescription = descriptionText.color;
         normalRichText = itemNameText.richText;
+        descriptionRichText = descriptionText.richText;
         foreach (var graphic in tooltipRoot.GetComponentsInChildren<Graphic>(true))
             graphic.raycastTarget = false;
         var group = tooltipRoot.GetComponent<CanvasGroup>();
@@ -130,6 +132,19 @@ public class ItemTooltipUI : MonoBehaviour
         descriptionText.text = potionItem
             ? potion?.Description ?? "Potion details unavailable."
             : definition.Description;
+        var data = EquipmentDetails.Catalog;
+        descriptionText.richText = descriptionRichText;
+        if (data != null && data.Items.TryGetValue(definition.ItemId, out var row))
+        {
+            descriptionText.richText = false;
+            itemNameText.richText = false;
+            itemNameText.text = row.Text("name");
+            itemTierText.text = row.Text("tier") == "None" ? "" : row.Text("tier");
+            itemTypeText.text = row.Text("category");
+            statsText.gameObject.SetActive(false);
+            var level = GameServerConnection.Instance.Views?.Owner?.Level ?? PlayerProgressUI.Instance?.Level;
+            descriptionText.text = EquipmentDetails.Describe(data,row,level);
+        }
         if (item != null && definition.Icon == RegistryDisplay.Neutral)
             descriptionText.text += "\nItem #" + item.ItemId + "   x" + item.Quantity +
                 (item.IsEquipped ? "\n" + item.EquippedSlot : string.Empty);
@@ -238,7 +253,8 @@ public class ItemTooltipUI : MonoBehaviour
         // Skills remain immediate and cannot race a pending inventory hover.
         InventoryUI.InterruptTooltips();
         if (InventoryItemContextMenu.IsOpen) return;
-        itemNameText.richText = normalRichText;
+        itemNameText.richText = EquipmentDetails.Catalog==null && normalRichText;
+        descriptionText.richText = EquipmentDetails.Catalog==null && descriptionRichText;
         descriptionText.color = normalDescription;
         itemNameText.text =
             skill.DisplayName;
@@ -268,6 +284,7 @@ public class ItemTooltipUI : MonoBehaviour
         if (InventoryItemContextMenu.IsOpen) return;
         itemNameText.richText = false;
         itemNameText.text = skill.DisplayName;
+        descriptionText.richText = descriptionRichText;
         itemTypeText.text = kind;
         itemTierText.text = string.Empty;
         statsText.gameObject.SetActive(false);
@@ -280,6 +297,7 @@ public class ItemTooltipUI : MonoBehaviour
     private void ShowAt(
         RectTransform sourceRect)
     {
+        tooltipRoot.transform.localScale = Vector3.one;
         tooltipRoot.transform.SetAsLastSibling();
 
         tooltipRoot.SetActive(true);
@@ -297,6 +315,14 @@ public class ItemTooltipUI : MonoBehaviour
         tooltipRect.position =
             bottomCenter +
             new Vector3(0, -5f, 0);
+        var canvas = tooltipRect.GetComponentInParent<Canvas>();
+        if (!canvas || canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay) return;
+        tooltipRect.GetWorldCorners(corners);
+        float fit = Mathf.Min(1f, (Screen.height-12f)/Mathf.Max(1,corners[2].y-corners[0].y));
+        tooltipRect.localScale = Vector3.one * Mathf.Max(.01f,fit);
+        tooltipRect.GetWorldCorners(corners);
+        tooltipRect.position += new Vector3(Mathf.Max(0,6-corners[0].x)-Mathf.Max(0,corners[2].x-Screen.width+6),
+            Mathf.Max(0,6-corners[0].y)-Mathf.Max(0,corners[2].y-Screen.height+6),0);
     }
 
     public void Hide()
@@ -304,5 +330,3 @@ public class ItemTooltipUI : MonoBehaviour
         tooltipRoot.SetActive(false);
     }
 }
-
-

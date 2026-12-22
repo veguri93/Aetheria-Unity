@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using UnityEngine;
 
 [CreateAssetMenu(
@@ -23,6 +25,23 @@ public class SkillDatabase : ScriptableObject
                 entry =>
                     entry != null && !entry.Archived && entry.SkillId == skillId);
 
+        var catalog=EquipmentDetails.Catalog;
+        if(catalog!=null && catalog.Skills.TryGetValue(skillId,out var row))
+        {
+            Sprite sprite=skill?.Art;
+            string key=row.Text("iconKey");
+            if(!sprite && !string.IsNullOrWhiteSpace(key))
+                sprite=skills.Find(s=>s!=null && !s.Archived && s.Art &&
+                    catalog.Skills.TryGetValue(s.SkillId,out var other) && other.Text("iconKey")==key)?.Art;
+            if(!sprite)
+            {
+                int root=row.GetProperty("rootId").GetInt32();
+                sprite=skills.Find(s=>s!=null && !s.Archived && s.SkillId==root)?.Art;
+            }
+            skill=SkillClientData.FromMetadata(row,sprite);
+        }
+        else if(TrainingSession.Current!=null && (catalog!=null || skill==null))
+            skill=SkillClientData.Unresolved(skillId);
         return skill != null;
     }
 }
@@ -55,17 +74,42 @@ public class SkillClientData
 
     public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? "Skill #" + skillId : displayName;
 
-    public string Description =>
-        description;
+    private JsonElement metadata;
+    internal Sprite Art => icon;
+    internal string IconKey => metadata.Text("iconKey");
+    internal string AnimationKey => metadata.Text("animationKey");
+    internal string VfxKey => metadata.Text("vfxKey");
+    internal bool SelfAnchor => targetType is SkillClientTargetType.SELF or SkillClientTargetType.AREA or SkillClientTargetType.PARTY;
+    private bool supportedArea, ownedEntity;
+    public string Description => metadata.ValueKind==JsonValueKind.Object ? SkillPresentation.Details(metadata)
+        : (SkillPresentation.Ownership(skillId) is string source && source.Length>0 ? source+"\n" : "")+description;
+
+    internal static SkillClientData FromMetadata(JsonElement row,Sprite sprite)
+    {
+        var area=row.GetProperty("area");
+        string shape=area.Text("shape");
+        var result=new SkillClientData {
+            metadata=row, skillId=row.GetProperty("id").GetInt32(), icon=sprite,
+            displayName=row.Text("name")+"  Lv. "+row.GetProperty("skillLevel"),
+            ownedEntity=row.GetProperty("effects").EnumerateArray().Any(effect=>
+                effect.Text("name") is "Summon" or "Pet" or "Trap" or "Totem" or "Cubic" or "Servitor" or "Deploy"),
+        };
+        if(!Enum.TryParse(row.Text("operateType"),false,out result.operateType) ||
+           !Enum.TryParse(row.Text("targetType"),true,out result.targetType))
+            result.IsUnresolved=true;
+        result.supportedArea=result.targetType==SkillClientTargetType.AREA && shape is "SelfCircle" or "Line" or "Cone"
+            || result.targetType==SkillClientTargetType.PARTY && shape=="Party";
+        return result;
+    }
 
     public Sprite Icon => icon ? icon : RegistryDisplay.Neutral;
     [SerializeField] private bool archived;
     internal bool Archived => archived;
     public bool IsUnresolved { get; private set; }
-    internal bool CanActivate => !IsUnresolved && !archived &&
+    internal bool CanActivate => !IsUnresolved && !archived && !ownedEntity &&
         (operateType == SkillClientOperateType.A1 || operateType == SkillClientOperateType.A2 ||
          operateType == SkillClientOperateType.T || operateType == SkillClientOperateType.C) &&
-        (targetType == SkillClientTargetType.SELF || targetType == SkillClientTargetType.ONE);
+        (targetType == SkillClientTargetType.SELF || targetType == SkillClientTargetType.ONE || supportedArea);
     internal static SkillClientData Unresolved(int id) => new SkillClientData
     {
         skillId = id, IsUnresolved = true, description = "Skill details unavailable. Activation disabled.",

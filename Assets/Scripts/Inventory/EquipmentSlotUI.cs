@@ -118,14 +118,36 @@ public class EquipmentSlotUI :
         _itemIcon.enabled = icon != null;
     }
 
+    private TMPro.TextMeshProUGUI blockedLabel;
+    internal void SetBlocked(bool blocked)
+    {
+        bool unarmed = _slot == EquipmentSlot.Weapon && !HasItem &&
+            GameServerConnection.Instance?.Views?.Owner?.Templates[5] == 0;
+        if ((blocked || unarmed) && !blockedLabel)
+        {
+            blockedLabel = new GameObject("Occupied by adjacent gear",typeof(TMPro.TextMeshProUGUI)).GetComponent<TMPro.TextMeshProUGUI>();
+            var rect = blockedLabel.rectTransform;
+            rect.SetParent(transform,false);
+            rect.anchorMin = rect.offsetMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMax = Vector2.zero;
+            blockedLabel.raycastTarget = false;
+            blockedLabel.alignment = TMPro.TextAlignmentOptions.Center;
+            blockedLabel.fontSize = 10;
+            blockedLabel.text = unarmed ? "Unarmed" : _slot == EquipmentSlot.Legs ? "Full suit" : "2H";
+        }
+        if (blockedLabel) blockedLabel.gameObject.SetActive(blocked || unarmed);
+    }
+
     public void Clear()
     {
         EnsureItemIcon();
+        SetBlocked(false);
 
         _objectId = 0;
         _itemId = 0;
 
-        _itemIcon.sprite = null;
+        RegistryDisplay.Bind(_itemIcon,null,0);
         _itemIcon.enabled = false;
     }
 

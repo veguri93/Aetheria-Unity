@@ -59,14 +59,16 @@ public static class EquipmentChangedPacketHandler
             }
         }
 
-        if (action == "EQUIP")
+        // Packet 23 still updates inventory instances. Only 140 replaces an extended paper doll.
+        bool legacy = GameServerConnection.Instance?.Views?.Owner == null;
+        if (legacy && action == "EQUIP")
         {
             EquipmentUI.Instance?.EquipItem(
                 objectId,
                 itemId,
                 slot);
         }
-        else if (action == "UNEQUIP")
+        else if (legacy && action == "UNEQUIP")
         {
             EquipmentUI.Instance?.UnequipItem(
                 slot);
