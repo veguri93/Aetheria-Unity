@@ -81,6 +81,22 @@ public class SkillClientData
     internal string VfxKey => metadata.Text("vfxKey");
     internal bool SelfAnchor => targetType is SkillClientTargetType.SELF or SkillClientTargetType.AREA or SkillClientTargetType.PARTY;
     private bool supportedArea, ownedEntity;
+    internal bool Deployment { get; private set; }
+    internal bool Supports(OwnedActor unit)
+    {
+        if(!unit || !unit.Alive || unit.Registry!=OwnedRegistry.Current || targetType!=SkillClientTargetType.ONE ||
+            metadata.ValueKind!=JsonValueKind.Object) return false;
+        var area=metadata.GetProperty("area");
+        if(area.ValueKind!=JsonValueKind.Object || !area.GetProperty("includeOwned").GetBoolean() ||
+            area.Text("targets")=="Monsters" ||
+            metadata.GetProperty("effects").EnumerateArray().Any(e=>e.Text("name")=="Resurrection")) return false;
+        bool friendly=unit.Registry.Friendly(unit.Owner);
+        return area.Text("targets")=="Allies" ? friendly : !friendly && unit.Spawn.Destructible;
+    }
+    internal bool RequiresWeapon => metadata.ValueKind==JsonValueKind.Object &&
+        metadata.GetProperty("requirements").Text("weaponType")!="None";
+    internal bool Friendly => metadata.ValueKind==JsonValueKind.Object &&
+        (metadata.Text("skillType") is "Heal" or "Buff" || metadata.GetProperty("area").Text("targets")=="Allies");
     public string Description => metadata.ValueKind==JsonValueKind.Object ? SkillPresentation.Details(metadata)
         : (SkillPresentation.Ownership(skillId) is string source && source.Length>0 ? source+"\n" : "")+description;
 
@@ -91,8 +107,9 @@ public class SkillClientData
         var result=new SkillClientData {
             metadata=row, skillId=row.GetProperty("id").GetInt32(), icon=sprite,
             displayName=row.Text("name")+"  Lv. "+row.GetProperty("skillLevel"),
+            Deployment=row.GetProperty("effects").EnumerateArray().Any(e=>e.Text("name")=="Summon"),
             ownedEntity=row.GetProperty("effects").EnumerateArray().Any(effect=>
-                effect.Text("name") is "Summon" or "Pet" or "Trap" or "Totem" or "Cubic" or "Servitor" or "Deploy"),
+                effect.Text("name") is "Pet" or "Trap" or "Totem" or "Cubic" or "Servitor" or "Deploy"),
         };
         if(!Enum.TryParse(row.Text("operateType"),false,out result.operateType) ||
            !Enum.TryParse(row.Text("targetType"),true,out result.targetType))
@@ -107,6 +124,7 @@ public class SkillClientData
     internal bool Archived => archived;
     public bool IsUnresolved { get; private set; }
     internal bool CanActivate => !IsUnresolved && !archived && !ownedEntity &&
+        (!Deployment || OwnedRegistry.Current!=null && targetType==SkillClientTargetType.SELF) &&
         (operateType == SkillClientOperateType.A1 || operateType == SkillClientOperateType.A2 ||
          operateType == SkillClientOperateType.T || operateType == SkillClientOperateType.C) &&
         (targetType == SkillClientTargetType.SELF || targetType == SkillClientTargetType.ONE || supportedArea);

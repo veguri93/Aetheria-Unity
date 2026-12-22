@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 static class PhaseNineRunner
 {
     const string Root = "Builds/Catalog/", Index = "CatalogRun";
-    static readonly string[] Keys={"TrainingChecks","CatalogChecks","Aetheia.MovementReplay","MonsterSync","ReplayPotion","ProgressionChecks","VisibilityChecks","CombatChecks","EffectsChecks"};
+    static readonly string[] Keys={"OwnedChecks","PresentationChecks","TrainingChecks","CatalogChecks","Aetheia.MovementReplay","MonsterSync","ReplayPotion","ProgressionChecks","VisibilityChecks","CombatChecks","EffectsChecks"};
     static PhaseNineRunner() => EditorApplication.update+=Tick;
     static void Tick()
     {

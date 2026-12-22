@@ -21,6 +21,8 @@ public static class SystemMessagePacketHandler
             return;
         }
 
+        // The heal handler sends 18 after the same applied gain in 147.
+        if (messageId==18 && CombatSession.Current!=null) return;
         // Current server duplicates PvP losses (3, 19) and basic misses (56).
         if (combatFeedback && (messageId == 3 || messageId == 19 || messageId == 56)) return;
 

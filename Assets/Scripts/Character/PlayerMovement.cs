@@ -45,6 +45,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void Move()
     {
+        if (CombatSession.Blocked(1)) return;
         if (!_isMoving)
             return;
 
@@ -67,7 +68,7 @@ public class PlayerMovement : MonoBehaviour
         Quaternion targetRotation =
             Quaternion.LookRotation(direction);
 
-        transform.rotation =
+        if (!CombatSession.Blocked(2)) transform.rotation =
             Quaternion.Slerp(
                 transform.rotation,
                 targetRotation,
@@ -112,10 +113,11 @@ public class PlayerMovement : MonoBehaviour
 
     public void MoveTo(Vector3 position)
     {
+        if (CombatSession.Blocked(1)) return;
         _destination = position;
         _isMoving = true;
 
-        _animator.SetBool(
+        if (_animator) _animator.SetBool(
             "Moving",
             true);
     }
@@ -125,13 +127,14 @@ public class PlayerMovement : MonoBehaviour
         _destination = transform.position;
         _isMoving = false;
 
-        _animator.SetBool(
+        if (_animator) _animator.SetBool(
             "Moving",
             false);
     }
 
     public void LookAt(Vector3 position)
     {
+        if (CombatSession.Blocked(2)) return;
         Vector3 direction =
             position - transform.position;
 

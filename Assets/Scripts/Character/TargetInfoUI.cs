@@ -24,6 +24,7 @@ public sealed class TargetInfoUI : MonoBehaviour
 
     private TargetManager manager;
     private Monster monster;
+    private OwnedActor unit;
     private RemotePlayer player;
     private LocalPlayer localPlayer;
     private Coroutine transition;
@@ -53,6 +54,8 @@ public sealed class TargetInfoUI : MonoBehaviour
 
     private void Unsubscribe()
     {
+        if(unit) unit.Vitals-=OnHealth;
+        unit=null;
         if (monster) monster.ServerHealthChanged -= OnHealth;
         if (player) player.GuildChanged -= OnGuild;
         if (localPlayer) localPlayer.GuildChanged -= OnGuild;
@@ -74,6 +77,15 @@ public sealed class TargetInfoUI : MonoBehaviour
         panel.gameObject.SetActive(valid);
         if (!valid) return;
         nameText.text = target.Name;
+        unit=target as OwnedActor;
+        if(unit)
+        {
+            healthRow.SetActive(true);
+            unit.Vitals+=OnHealth;
+            OnHealth(unit.State.Hp,unit.State.MaxHp,true);
+            guildText.text="Owner  "+unit.OwnerLabel;
+            guildText.gameObject.SetActive(true);
+        }
         monster = target as Monster;
         player = target as RemotePlayer;
         localPlayer = target as LocalPlayer;

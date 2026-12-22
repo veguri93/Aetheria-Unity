@@ -17,12 +17,15 @@ public class MonsterManager : MonoBehaviour
         if (monster == null)
             return;
 
+        if (_monsters.TryGetValue(monster.ObjectId,out var old) && old!=monster)
+            CombatSession.Current?.Removed("M",monster.ObjectId);
         _monsters[monster.ObjectId] = monster;
     }
     public bool RemoveMonster(
     int objectId,
     out Monster monster)
     {
+        if (_monsters.ContainsKey(objectId)) CombatSession.Current?.Removed("M",objectId);
         return _monsters.Remove(
             objectId,
             out monster);

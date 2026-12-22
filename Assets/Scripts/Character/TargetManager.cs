@@ -60,7 +60,13 @@ public class TargetManager : MonoBehaviour
     {
 
         if (target is Component candidate && (!candidate || !candidate.gameObject.activeInHierarchy)) return;
-        if (target is Monster dead && dead.IsDead) return;
+        if (target is Monster dead && (dead.IsDead || CombatSession.Blocked(256))) return;
+        if(target is OwnedActor unit)
+        {
+            if(!unit.Alive || unit.Registry!=OwnedRegistry.Current ||
+               CombatSession.Blocked(256) && !unit.Registry.Friendly(unit.Owner)) return;
+            unit.Registry.Select(unit);
+        }
 
         if (ReferenceEquals(
                 CurrentTarget,
@@ -94,9 +100,8 @@ public class TargetManager : MonoBehaviour
 
             TargetChanged?.Invoke(CurrentTarget);
 
-            GameServerConnection.Instance?
-                .SendTargetSelect(
-                    CurrentTarget.ObjectId);
+            // 134 supplies vitals. The legacy selection route has no owned namespace.
+            GameServerConnection.Instance?.SendTargetSelect(CurrentTarget is OwnedActor ? 0 : CurrentTarget.ObjectId);
         }
     }
 

@@ -27,7 +27,8 @@ internal static class MonsterFeedbackPacketHandler
         if (packet.Type != 131 || f.Length < 2) return;
         if (f[1] != "aggro")
         {
-            AdvancedEffects.Handle(f, packet.ReceivedAt, channel);
+            if (!channel.Capabilities.Presentation || f[1] is "offer" or "strip")
+                AdvancedEffects.Handle(f, packet.ReceivedAt, channel);
             return;
         }
         if (!MonsterManager.Instance || f.Length != 4 ||
@@ -38,7 +39,7 @@ internal static class MonsterFeedbackPacketHandler
         if (MonsterManager.Instance.TryGetMonster(id, out var actor) && actor)
             actor.SetLocalAggro(target != 0);
     }
-    private static ITargetable Resolve(string kind, int id)
+    internal static ITargetable Resolve(string kind, int id)
     {
         if (kind == "P")
         {

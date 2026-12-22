@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 
@@ -86,6 +86,12 @@ public class PlayerInputController : MonoBehaviour
             if (hit.collider.GetComponentInParent<LocalPlayer>() != null)
                 continue;
 
+            var unit=hit.collider.GetComponentInParent<OwnedActor>();
+            if(unit && unit.Alive)
+            {
+                _player.Interaction.OnOwnedClicked(unit);
+                return;
+            }
             Monster monster =
                 hit.collider.GetComponentInParent<Monster>();
 

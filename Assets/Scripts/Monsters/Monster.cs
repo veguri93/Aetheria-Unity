@@ -272,6 +272,7 @@ _serverTargetRotation);
     private void Die()
     {
         if (_isDead) return;
+        CombatSession.Current?.Death("M",ObjectId);
         HasLocalAggro = false;
         _ai?.ResetServerMotion();
         LocalPlayer.Instance?.GetComponent<PlayerCombat>()?.OnTargetUnavailable(this);
@@ -310,6 +311,7 @@ _serverTargetRotation);
         Vector3 position,
         float rotation)
     {
+        CombatSession.Current?.Respawn("M",ObjectId);
         HasLocalAggro = false;
         gameObject.SetActive(
             true);
@@ -360,6 +362,7 @@ Quaternion.Euler(
 
     public void DespawnFromServer()
     {
+        CombatSession.Current?.Removed("M",ObjectId);
         LocalPlayer.Instance?.GetComponent<PlayerCombat>()?.OnTargetUnavailable(this);
         _hasServerMovementTarget =
             false;

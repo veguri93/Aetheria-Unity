@@ -47,6 +47,17 @@ public static class PartySnapshotPacketHandler
             return;
         }
 
+        // The party window can be inactive when entry snapshots arrive.
+        if(OwnedRegistry.Current is OwnedRegistry units)
+        {
+            var sessions=new System.Collections.Generic.HashSet<int>();
+            for(int i=3;i<parts.Length;i+=2)
+            {
+                if(!int.TryParse(parts[i],out int id) || id<=0 || !sessions.Add(id)) return;
+            }
+            units.SetParty(sessions);
+        }
+
         PartyWindow partyWindow =
             PartyWindow.Instance;
 

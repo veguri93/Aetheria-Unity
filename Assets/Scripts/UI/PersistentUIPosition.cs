@@ -26,6 +26,7 @@ public sealed class PersistentUIPosition : MonoBehaviour, IPointerDownHandler,
     public bool SuppressClick => suppressClick || dragging;
     public bool IsDragging => dragging;
     public string PreferenceKey => preferenceKey;
+    internal void UseKeyBeforeStart(string key) { if(!initialized) preferenceKey=key; }
     private Camera EventCamera => canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
 
     private void Start(){Initialize();RestorePosition();}

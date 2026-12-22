@@ -114,7 +114,7 @@ public class PlayerInteraction : MonoBehaviour
     {
         skill = null;
         return TrainingSession.Current?.Ready!=false && skillDatabase && ClientSkillBook.HasSkill(id) &&
-            skillDatabase.TryGetSkill(id, out skill) && skill.CanActivate;
+            skillDatabase.TryGetSkill(id, out skill) && skill.CanActivate && CombatSession.Allowed(skill);
     }
 
     private void ActivateSkillShortcut(
@@ -156,7 +156,12 @@ public class PlayerInteraction : MonoBehaviour
 
                     string targetEntityType;
 
-                    if (currentTarget is Monster)
+                    if(currentTarget is OwnedActor unit)
+                    {
+                        if(!skill.Supports(unit)) return;
+                        targetEntityType="3";
+                    }
+                    else if (currentTarget is Monster)
                     {
                         targetEntityType =
                             "Monster";
@@ -281,6 +286,14 @@ public class PlayerInteraction : MonoBehaviour
             position);
     }
 
+    internal void OnOwnedClicked(OwnedActor unit)
+    {
+        if(!unit || !unit.Alive || unit.Registry!=OwnedRegistry.Current) return;
+        pendingNpcInteraction=null;
+        pendingPickup=null;
+        _combat.StopAttack();
+        TargetManager.Instance?.SetTarget(unit);
+    }
     public void OnMonsterClicked(
         Monster monster)
     {

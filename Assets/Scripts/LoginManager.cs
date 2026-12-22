@@ -27,6 +27,10 @@ public class LoginManager : MonoBehaviour
     private bool requestViews = true;
     [SerializeField, Tooltip("Enable only on servers supporting Phase 11 training (142-145).")]
     private bool requestTraining = true;
+    [SerializeField, Tooltip("Enable only for Phase 13 combat servers (146-149).")]
+    private bool requestCombatPresentation = true;
+    [SerializeField, Tooltip("Enable only on servers supporting owned entity packets 133-135.")]
+    private bool requestOwnedEntities = true;
     private PublicMetadata metadata;
     private CharacterCatalog Catalog => metadata?.Active ?? CharacterCatalog.Legacy;
     public bool UseLegacyGameServerLogin => useLegacyGameServerLogin;
@@ -388,7 +392,8 @@ public class LoginManager : MonoBehaviour
             metadata = snapshot;
             var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync, skillPoints: true,
                 views: requestViews && (!requestMetadata || snapshot != null),
-                training: requestTraining && (!requestMetadata || snapshot != null)), Catalog);
+                training: requestTraining && (!requestMetadata || snapshot != null),
+                presentation: requestCombatPresentation, units: requestOwnedEntities), Catalog);
             var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token, budget);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);

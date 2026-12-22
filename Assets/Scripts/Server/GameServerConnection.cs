@@ -19,11 +19,20 @@ public class GameServerConnection : MonoBehaviour
     private OwnerPoseState ownerPose;
     internal CharacterViews Views { get; private set; }
     internal TrainingSession Training { get; private set; }
+    internal CombatSession Combat { get; private set; }
+    internal OwnedRegistry Units { get; private set; }
+    private void LateUpdate() => Combat?.Tick();
+    private void OnGUI() => Combat?.Cues.Draw();
     private PublicMetadata legacyMetadata;
     internal PublicMetadata ItemCatalog => Views != null ? Views.Metadata : legacyMetadata;
     private void ReleaseViews()
     {
         if (Training!=null && NpcHtmlWindow.Instance) NpcHtmlWindow.Instance.Hide();
+        if (Combat!=null && RespawnWindow.Instance) RespawnWindow.Instance.ResetCombatOffers();
+        Units?.Clear();
+        Units=null;
+        Combat?.Clear();
+        Combat=null;
         Training=null;
         var old = Views;
         Views = null;
@@ -114,6 +123,10 @@ public class GameServerConnection : MonoBehaviour
         try
         {
             PlayerProgressUI.Instance?.ResetProgress();
+            int sessionId=int.Parse(Encoding.UTF8.GetString(initial.Single(p=>p.Type==7).Data).Split('|')[0],
+                System.Globalization.CultureInfo.InvariantCulture);
+            if(admitted.Capabilities.Presentation) Combat=new CombatSession(sessionId);
+            if(admitted.Capabilities.Units) Units=new OwnedRegistry(sessionId);
             if (admitted.Capabilities.Views)
             {
                 var spawn = initial.Single(p => p.Type == 7);
@@ -233,6 +246,17 @@ public class GameServerConnection : MonoBehaviour
         var route = secure ? active.Capabilities.Classify(packet.Type, stage)
             : packet.Type >= 115 ? new EntryCapabilities(active.Potions != null, active.MonsterSync).Classify(packet.Type, stage)
             : EntryCapabilities.Route.Gameplay;
+        if(route==EntryCapabilities.Route.Unit)
+        {
+            Units.Receive(packet);
+            return;
+        }
+        if(route==EntryCapabilities.Route.Presentation)
+        {
+            Combat.Receive(packet);
+            return;
+        }
+        if(Combat!=null && packet.Type is 52 or 53 or 54 or 55 or 127) return;
         if (Training!=null && (route==EntryCapabilities.Route.Training || packet.Type is 36 or 40))
         {
             Training.Receive(packet);
@@ -259,7 +283,7 @@ public class GameServerConnection : MonoBehaviour
         }
         // Pick a single presentation source per session, irrespective of frame order.
         // Never correlate by damage, actor pair or time. Identical ticks are distinct.
-        if (active.MonsterSync)
+        if (active.MonsterSync || Combat!=null)
         {
             switch (packet.Type)
             {
@@ -302,7 +326,7 @@ public class GameServerConnection : MonoBehaviour
 
     public bool SendPlayerMove(Vector3 position, float yaw)
     {
-        if (!IsConnected || (secure && !ownerPose.CanPublish)) return false;
+        if (CombatSession.Blocked(3) || !IsConnected || (secure && !ownerPose.CanPublish)) return false;
         if (!float.IsFinite(position.x) || !float.IsFinite(position.y) || !float.IsFinite(position.z) || !float.IsFinite(yaw))
             return false;
         string data = PlayerPose.Movement(secure ? ownerPose.Revision : null, position.x, position.y, position.z, yaw);
@@ -391,7 +415,7 @@ public class GameServerConnection : MonoBehaviour
         var active = channel;
         try
         {
-            if (!IsConnected)
+            if (!IsConnected || CombatSession.Blocked(4|256))
             {
                 NotifyAttackConnectionLost();
                 return;
@@ -510,6 +534,7 @@ public class GameServerConnection : MonoBehaviour
 
             if (targetSlot == EquipmentSlot.None)
             {
+                if (CombatSession.Blocked(64) && PotionSlotFeedback.IsPotion(current.ItemId)) return;
                 // Inventory and shortcuts submit the same instance ID. Reserve before yielding.
                 if (active.Potions != null && (active.Potions.Uncertain ||
                     (ClientInventory.TryGetItem(objectId, out var item) &&
@@ -648,6 +673,14 @@ public class GameServerConnection : MonoBehaviour
         }
     }
 
+    internal async void SendUnitOrder(OwnedRegistry registry,string data)
+    {
+        var active=channel;
+        if(!IsConnected || active==null || !active.Capabilities.Units || registry!=Units ||
+            Encoding.UTF8.GetByteCount(data)>96) return;
+        try { await active.WriteAsync(CancellationToken.None,BuildPacket(135,data)); }
+        catch(Exception) { EndConnection(active,"Unit command could not be sent."); }
+    }
     public async void SendSkillUseRequest(
     int skillId,
     string targetEntityType,
@@ -675,7 +708,14 @@ public class GameServerConnection : MonoBehaviour
 
             var actor = LocalPlayer.Instance ? LocalPlayer.Instance.GetComponent<PlayerInteraction>() : null;
             if (!actor || !actor.CanRequestSkill(skillId, out var skill) ||
-                skill.SelfAnchor != isSelf) return;
+                skill.SelfAnchor != isSelf || !CombatSession.Allowed(skill,targetEntityType,targetObjectId)) return;
+            if(targetEntityType=="3")
+            {
+                if(TargetManager.Instance?.CurrentTarget is not OwnedActor unit || !unit ||
+                    unit.ObjectId!=targetObjectId || !skill.Supports(unit)) return;
+            }
+            else if(!isSelf && targetEntityType is not ("Player" or "Monster")) return;
+            if(skill.Deployment && isSelf) targetEntityType="2";
 
             if (isSelf)
             {

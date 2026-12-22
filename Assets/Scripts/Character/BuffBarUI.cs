@@ -217,6 +217,23 @@ public class BuffBarUI : MonoBehaviour
         return newSlot;
     }
 
+    internal void ReplaceCombat(List<CombatWire.Effect> effects)
+    {
+        var remaining=new HashSet<(int,int)>();
+        foreach(var effect in effects)
+            if(effect.Until>PotionSession.Now) remaining.Add((effect.Skill,effect.Index));
+        foreach(var key in new List<(int skill,int index)>(indexed.Keys))
+            if(!remaining.Contains(key)) EndEffect(key.skill,key.index);
+        foreach(var e in effects)
+        {
+            if(e.Until<=PotionSession.Now) continue;
+            bool positive=e.Kind is "Buff" or "RestoreOverTime" or "HealOverTime" or "Absorb" or "Resistance" or "Immunity" or "Heal";
+            int milliseconds=(int)System.Math.Min(e.Remaining,int.MaxValue);
+            ApplyEffect(e.Skill,e.Index,e.Kind,positive,milliseconds,e.Stacks,e.Source.Id,e.Until-milliseconds/1000d);
+            if(indexed.TryGetValue((e.Skill,e.Index),out var slot)) slot.BindSource(e);
+        }
+    }
+
     internal void ClearEffects()
     {
         foreach (var slot in _activeBuffSlots.Values) RemoveSlot(slot);

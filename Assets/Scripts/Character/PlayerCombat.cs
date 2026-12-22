@@ -25,7 +25,7 @@ public class PlayerCombat : MonoBehaviour
 
     private void Update()
     {
-        if (!_isAutoAttacking) return;
+        if (!_isAutoAttacking || CombatSession.Blocked(4|256)) return;
         if (_target == null || _target.IsDead || !_target.gameObject.activeInHierarchy)
         {
             FinishStopAndMove();
@@ -64,7 +64,7 @@ public class PlayerCombat : MonoBehaviour
 
     public void StartAttack(Monster monster)
     {
-        if (monster == null || monster.IsDead) return;
+        if (monster == null || monster.IsDead || CombatSession.Blocked(4|256)) return;
         if (_target != monster) CancelServerAttack();
         _target = monster;
         TargetManager.Instance?.SetAttackTarget(monster);
@@ -124,6 +124,7 @@ public class PlayerCombat : MonoBehaviour
 
     private void MoveIntoRange()
     {
+        if (CombatSession.Blocked(1)) return;
         Vector3 direction = transform.position - _target.transform.position;
         direction.y = 0;
         if (direction.sqrMagnitude < 0.0001f) direction = -Vector3.forward;
@@ -181,6 +182,14 @@ public class PlayerCombat : MonoBehaviour
         SetAttackInterval(milliseconds / 1000f);
         if (!_isAutoAttacking || _stopRequested || _target == null || _target.IsDead) return;
         _movement.LookAt(_target.transform.position);
+        if (CombatSession.Current!=null)
+        {
+            // Request 88 admits a swing. Resolution and damage are separate 147 events.
+            if (_animator && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController &&
+                _animator.HasState(0,Animator.StringToHash("Base Layer.Attacking")))
+                _animator.Play("Base Layer.Attacking",0,0);
+            return;
+        }
         _isAttackLocked = _animator != null;
         if (_animator != null) _animator.Play("Base Layer.Attacking", 0, 0f);
     }

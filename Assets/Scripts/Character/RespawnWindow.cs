@@ -13,6 +13,17 @@ public class RespawnWindow : MonoBehaviour
     private Button accept, decline;
     private GameplayChannel owner;
     private string token;
+    internal string PendingToken { get; private set; }
+    internal void ResolveOffer(string value)
+    {
+        if(string.Equals(value,PendingToken,System.StringComparison.OrdinalIgnoreCase)) PendingToken=null;
+        if(string.Equals(value,token,System.StringComparison.OrdinalIgnoreCase))
+        {
+            seen.Add(value);
+            CloseOffer();
+        }
+    }
+    internal void ResetCombatOffers() { PendingToken=null; seen.Clear(); CloseOffer(); }
     private double deadline;
     private int seconds;
 
@@ -32,7 +43,7 @@ public class RespawnWindow : MonoBehaviour
     public void Hide()
     {
         CloseOffer();
-        seen.Clear();
+        if(CombatSession.Current==null) seen.Clear();
         gameObject.SetActive(false);
     }
 
@@ -94,7 +105,11 @@ public class RespawnWindow : MonoBehaviour
         var connection = GameServerConnection.Instance;
         bool valid = PotionSession.Now < deadline && connection && connection.CanAnswerOffer(channel);
         CloseOffer();
-        if (valid) connection.SendResurrectionAnswer(channel, value, yes);
+        if (valid)
+        {
+            if(channel.Capabilities.Presentation) PendingToken=value;
+            connection.SendResurrectionAnswer(channel, value, yes);
+        }
     }
 
     internal void CloseOffer()

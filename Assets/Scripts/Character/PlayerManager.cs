@@ -113,6 +113,8 @@ public class PlayerManager : MonoBehaviour
 
     public void RemovePlayer(int playerId)
     {
+        OwnedRegistry.Current?.ForgetOwner(playerId);
+        CombatSession.Current?.Removed("P",playerId);
         GameServerConnection.Instance?.Views?.Forget(playerId);
         if (!_remotePlayers.TryGetValue(
                 playerId,
@@ -148,6 +150,7 @@ public class PlayerManager : MonoBehaviour
 
     internal void RelocatePlayer(PlayerPose pose)
     {
+        if (pose.Kind==PoseKind.Respawn) CombatSession.Current?.Respawn("P",pose.SessionId);
         if (_remotePlayers.TryGetValue(pose.SessionId, out var player))
             player.Relocate(pose);
     }

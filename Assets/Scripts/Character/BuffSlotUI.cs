@@ -156,9 +156,17 @@ public class BuffSlotUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
         ShowDetails();
     }
 
+    private CombatWire.Effect combatEffect;
+    internal void BindSource(CombatWire.Effect effect)
+    {
+        combatEffect=effect;
+        shown=-1;
+        UpdateDurationVisual();
+    }
     private void ShowDetails()
     {
-        var source = AdvancedEffects.PlayerLabel(SourceId);
+        var source = combatEffect?.Source.Label ?? AdvancedEffects.PlayerLabel(SourceId);
+        if(combatEffect?.Kind=="Absorb") source+="\nBarrier  "+combatEffect.Capacity;
         ItemTooltipUI.Instance?.ShowEffect(definition, (RectTransform)transform, Kind,
             $"Effect #{Index}   x{Stacks}\nSource  {source}\n{shown}s remaining");
     }

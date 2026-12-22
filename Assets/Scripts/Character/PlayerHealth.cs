@@ -66,6 +66,7 @@ public class PlayerHealth : MonoBehaviour
             return;
 
         _isDead = true;
+        if (LocalPlayer.Instance) CombatSession.Current?.Death("P",LocalPlayer.Instance.PlayerId);
 
         PlayerCombat combat =
             GetComponent<PlayerCombat>();
@@ -92,6 +93,7 @@ public class PlayerHealth : MonoBehaviour
 
     public void Respawn(int currentHp, int maxHp)
     {
+        if (LocalPlayer.Instance) CombatSession.Current?.Respawn("P",LocalPlayer.Instance.PlayerId);
         _isDead = false;
         _currentHp = currentHp;
         _maxHp = maxHp;

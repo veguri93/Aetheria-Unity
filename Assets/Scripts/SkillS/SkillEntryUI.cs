@@ -247,6 +247,7 @@ public class SkillEntryUI :
             return;
         }
 
+        CombatSession.Current?.Cues.Preview(this);
         ItemTooltipUI.Instance?.ShowSkill(
             skill,
             transform as RectTransform);
@@ -255,6 +256,7 @@ public class SkillEntryUI :
     public void OnPointerExit(
         PointerEventData eventData)
     {
+        CombatSession.Current?.Cues.HidePreview(this);
         ItemTooltipUI.Instance?.Hide();
     }
 
