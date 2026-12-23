@@ -126,7 +126,7 @@ public class GameServerConnection : MonoBehaviour
             int sessionId=int.Parse(Encoding.UTF8.GetString(initial.Single(p=>p.Type==7).Data).Split('|')[0],
                 System.Globalization.CultureInfo.InvariantCulture);
             if(admitted.Capabilities.Presentation) Combat=new CombatSession(sessionId);
-            if(admitted.Capabilities.Units) Units=new OwnedRegistry(sessionId);
+            if(admitted.Capabilities.Units) Units=new OwnedRegistry(sessionId,admitted.Capabilities.Engineering);
             if (admitted.Capabilities.Views)
             {
                 var spawn = initial.Single(p => p.Type == 7);
@@ -246,6 +246,11 @@ public class GameServerConnection : MonoBehaviour
         var route = secure ? active.Capabilities.Classify(packet.Type, stage)
             : packet.Type >= 115 ? new EntryCapabilities(active.Potions != null, active.MonsterSync).Classify(packet.Type, stage)
             : EntryCapabilities.Route.Gameplay;
+        if(route==EntryCapabilities.Route.Engineering)
+        {
+            Units.Apply(EngineeringFrame.Decode(packet));
+            return;
+        }
         if(route==EntryCapabilities.Route.Unit)
         {
             Units.Receive(packet);
@@ -677,8 +682,8 @@ public class GameServerConnection : MonoBehaviour
     {
         var active=channel;
         if(!IsConnected || active==null || !active.Capabilities.Units || registry!=Units ||
-            Encoding.UTF8.GetByteCount(data)>96) return;
-        try { await active.WriteAsync(CancellationToken.None,BuildPacket(135,data)); }
+            Encoding.UTF8.GetByteCount(data)>(active.Capabilities.Engineering?128:96)) return;
+        try { await active.WriteAsync(CancellationToken.None,BuildPacket((ushort)(active.Capabilities.Engineering?151:135),data)); }
         catch(Exception) { EndConnection(active,"Unit command could not be sent."); }
     }
     public async void SendSkillUseRequest(

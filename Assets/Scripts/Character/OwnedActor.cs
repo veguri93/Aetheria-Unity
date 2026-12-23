@@ -14,7 +14,15 @@ public sealed class OwnedActor : MonoBehaviour, ITargetable
     internal bool Alive=>isActiveAndEnabled && State.Hp>0 && Registry.Find(ObjectId)==this;
     internal double Remaining=>Math.Max(0,Spawn.Received+Spawn.Remaining/1000d-PotionSession.Now);
     public int ObjectId=>Spawn.Id;
-    public string Name=>Spawn.Kind+" #"+ObjectId;
+    internal System.Text.Json.JsonElement Definition;
+    internal EngineeringFrame Availability;
+    public string Name=>(Definition.Text("name")??Spawn.Kind)+" #"+ObjectId;
+    internal bool Supports(string order)
+    {
+        if(Definition.ValueKind==System.Text.Json.JsonValueKind.Undefined) return Spawn.Mobile || order=="Dismiss";
+        int bit=Array.IndexOf(OwnedPanel.Orders,order);
+        return bit>=0 && (Definition.GetProperty("commands").GetInt32() & (1<<bit))!=0;
+    }
     internal event Action<int,int,bool> Vitals;
     internal string LastOrder;
     internal double LastSent;

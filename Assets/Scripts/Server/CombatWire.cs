@@ -79,7 +79,7 @@ internal sealed class CombatWire
         return v;
     }
     static Actor Key(string[] f,int start)=>new(f[start],I(f[start+1]),L(f[start+2]),I(f[start+3]));
-    static Actor Key(string field)
+    internal static Actor Key(string field)
     {
         var f=field.Split(',');
         Check(f.Length==4);

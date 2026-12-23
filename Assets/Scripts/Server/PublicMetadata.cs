@@ -9,7 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-// Version 1. Keep the immutable JSON for later consumers, never deserialize gameplay objects.
+// Schemas 1 and 16. Keep the immutable JSON for later consumers, never deserialize gameplay objects.
 internal sealed class PublicMetadata
 {
     internal const int Limit = 4194304, Capacity = 4091;
@@ -27,7 +27,18 @@ internal sealed class PublicMetadata
     internal UnityEngine.Sprite Icon(int id) =>
         Items.TryGetValue(id,out var row) && row.Text("iconKey") is string key &&
         icons.TryGetValue(key,out var sprite) && sprite ? sprite : null;
-    internal readonly string Revision;
+    internal readonly string Revision, CharacterRevision;
+
+    // CharacterView always hashes world.Metadata (schema 1), even after a schema 16
+    // transfer. Mirror ServerMetadata.Build's ordered projection, retaining raw JSON
+    // escapes, nulls and number spellings. Never use this hash for the 136 cache.
+    static string BaseRevision(JsonElement root)
+    {
+        var json=new StringBuilder("{\"schema\":1");
+        foreach(string field in new[]{"catalogs","potionGlobalCooldownMs","tiers","items","sets","skills"})
+            json.Append(",\"").Append(field).Append("\":").Append(root.GetProperty(field).GetRawText());
+        return Hex(Hash(Encoding.UTF8.GetBytes(json.Append('}').ToString())));
+    }
     internal readonly CharacterCatalog Active, Preview;
 
     internal static void Require(bool ok)
@@ -42,15 +53,16 @@ internal sealed class PublicMetadata
     }
 
     static string Hex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", "");
-    internal static string CacheName(byte[] certificate, ushort world) =>
-        "catalog-v1-" + Hex(Hash(certificate)) + "-" + world + ".bin";
+    internal static string CacheName(byte[] certificate, ushort world, byte schema=1) =>
+        "catalog-v"+schema+"-" + Hex(Hash(certificate)) + "-" + world + ".bin";
 
     // Called once on the selection workflow, before its first roster request.
-    internal static async Task<PublicMetadata> Fetch(Stream stream, string path, CancellationToken token)
+    internal static async Task<PublicMetadata> Fetch(Stream stream, string path, CancellationToken token, byte schema=1)
     {
         PublicMetadata cached = null;
         byte[] request = new byte[37];
-        request[0] = 35; request[2] = 136; request[4] = 1;
+        request[0] = 35; request[2] = 136; Require(schema is 1 or 16);
+        request[4] = schema;
         try
         {
             using var file = File.OpenRead(path);
@@ -58,7 +70,9 @@ internal sealed class PublicMetadata
             using var reader = new BinaryReader(file);
             var bytes = reader.ReadBytes((int)file.Length);
             var digest = Hash(bytes);
-            cached = new PublicMetadata(bytes, digest);
+            var prior = new PublicMetadata(bytes, digest);
+            Require(prior.Schema==schema);
+            cached=prior;
             digest.CopyTo(request, 5);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException
@@ -66,7 +80,7 @@ internal sealed class PublicMetadata
         { /* A missing, stale or damaged cache is a cold request. */ }
 
         await stream.WriteAsync(request, 0, request.Length, token).ConfigureAwait(false);
-        var m = await SecureLoginClient.ReadFrame(stream, 137, token).ConfigureAwait(false);
+        var m = await SecureLoginClient.ReadFrame(stream, 137, token, schema).ConfigureAwait(false);
         Require(m.Length == 44 && m[3] <= 2);
         if (m[3] == 2)
         {
@@ -87,13 +101,14 @@ internal sealed class PublicMetadata
         var data = new byte[size];
         for (int i = 0; i < count; ++i)
         {
-            var chunk = await SecureLoginClient.ReadFrame(stream, 138, token).ConfigureAwait(false);
+            var chunk = await SecureLoginClient.ReadFrame(stream, 138, token, schema).ConfigureAwait(false);
             int offset = i * Capacity, length = Math.Min(Capacity, size - offset);
             Require(chunk.Length == length + 5 && SecureLoginClient.ReadShort(chunk, 3) == i);
             Buffer.BlockCopy(chunk, 5, data, offset, length);
         }
         Require(Hash(data).SequenceEqual(revision));
         var snapshot = new PublicMetadata(data, revision);
+        Require(snapshot.Schema==schema);
         token.ThrowIfCancellationRequested();
         string temp = path + "." + Guid.NewGuid().ToString("N");
         try
@@ -111,6 +126,35 @@ internal sealed class PublicMetadata
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
         return snapshot;
+    }
+
+    internal readonly int Schema;
+    internal readonly Dictionary<int,JsonElement> Entities=new();
+    void ReadEntities()
+    {
+        int last=0;
+        foreach(var e in Root.GetProperty("entities").EnumerateArray())
+        {
+            Fields(e,"iid ?name ?description skind imodel ?modelKey ?iconKey bmobile icommands");
+            int id=e.GetProperty("id").GetInt32();
+            string kind=e.Text("kind");
+            bool mobile=e.GetProperty("mobile").GetBoolean();
+            int mask=e.GetProperty("commands").GetInt32();
+            Require(id>last && e.GetProperty("model").GetInt32()>0 &&
+                (mobile ? OwnedFrame.MobileKind(kind) && mask is 255 or 251 :
+                 (kind is "Turret" or "Ward" or "Healer" or "Rune" or "Device" or "Trap") && mask==128));
+            last=id;
+            var list=e.GetProperty("abilities");
+            Require(list.GetArrayLength()<=16);
+            foreach(var a in list.EnumerateArray())
+            {
+                Fields(a,"iid irootId starget bfriendly");
+                Require(Skills.TryGetValue(a.GetProperty("id").GetInt32(),out var skill) &&
+                    skill.GetProperty("rootId").GetInt32()==a.GetProperty("rootId").GetInt32() &&
+                    a.Text("target") is "Auto" or "Owner" or "Self" or "LowestHealth" or "Nearest");
+            }
+            Entities.Add(id,e);
+        }
     }
 
     readonly int Length;
@@ -229,7 +273,8 @@ internal sealed class PublicMetadata
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 24 });
         var root = document.RootElement;
         ValidateTree(root);
-        Require(root.GetProperty("schema").GetInt32() == 1 && root.GetProperty("potionGlobalCooldownMs").GetInt32() >= 0);
+        Schema=root.GetProperty("schema").GetInt32();
+        Require((Schema is 1 or 16) && root.GetProperty("potionGlobalCooldownMs").GetInt32() >= 0);
         Root = root.Clone();
         Items = Index(Root, "items");
         Skills = Index(Root, "skills");
@@ -265,6 +310,8 @@ internal sealed class PublicMetadata
             foreach (var bonus in row.GetProperty("partial").EnumerateArray()) References(bonus.GetProperty("skillIds"), Skills);
         }
         ValidateTables();
+        if(Schema==16) ReadEntities();
+        CharacterRevision=Schema==16?BaseRevision(Root):Revision;
         var catalogs = Root.GetProperty("catalogs");
         Require(catalogs.GetArrayLength() == 2);
         Active = new CharacterCatalog(catalogs[0], this, true);

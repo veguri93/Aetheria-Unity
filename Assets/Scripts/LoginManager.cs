@@ -31,6 +31,9 @@ public class LoginManager : MonoBehaviour
     private bool requestCombatPresentation = true;
     [SerializeField, Tooltip("Enable only on servers supporting owned entity packets 133-135.")]
     private bool requestOwnedEntities = true;
+    [SerializeField, Tooltip("Disable for pre-Phase 16 servers. Requires 133 and 146.")]
+    private bool requestEngineering = true;
+    private bool Engineering => requestEngineering && requestOwnedEntities && requestCombatPresentation;
     private PublicMetadata metadata;
     private CharacterCatalog Catalog => metadata?.Active ?? CharacterCatalog.Legacy;
     public bool UseLegacyGameServerLogin => useLegacyGameServerLogin;
@@ -382,9 +385,9 @@ public class LoginManager : MonoBehaviour
             if (requestMetadata)
             {
                 string path = Path.Combine(Application.persistentDataPath,
-                    PublicMetadata.CacheName(gameServerPlayerCertificate.bytes, selectedWorld.Id));
+                    PublicMetadata.CacheName(gameServerPlayerCertificate.bytes, selectedWorld.Id, Engineering ? (byte)16 : (byte)1));
                 deadline.CancelAfter(TimeSpan.FromSeconds(15));
-                snapshot = await PublicMetadata.Fetch(session.Stream, path, deadline.Token);
+                snapshot = await PublicMetadata.Fetch(session.Stream, path, deadline.Token, Engineering ? (byte)16 : (byte)1);
                 if (admittedSession != session) return;
                 deadline.Token.ThrowIfCancellationRequested();
                 deadline.CancelAfter(TimeSpan.FromSeconds(20));
@@ -393,7 +396,7 @@ public class LoginManager : MonoBehaviour
             var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync, skillPoints: true,
                 views: requestViews && (!requestMetadata || snapshot != null),
                 training: requestTraining && (!requestMetadata || snapshot != null),
-                presentation: requestCombatPresentation, units: requestOwnedEntities), Catalog);
+                presentation: requestCombatPresentation, units: requestOwnedEntities, engineering: Engineering && (!requestMetadata || snapshot?.Schema==16)), Catalog);
             var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token, budget);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);

@@ -28,6 +28,49 @@ public sealed class TargetInfoUI : MonoBehaviour
     private RemotePlayer player;
     private LocalPlayer localPlayer;
     private Coroutine transition;
+    TMP_Text scope;
+    double nextSample;
+
+    void LateUpdate()
+    {
+        if(!panel || !panel.gameObject.activeInHierarchy) return;
+        if(OwnedRegistry.Current?.Engineering!=true || (!unit && !monster && !player))
+        {
+            if(scope) scope.gameObject.SetActive(false);
+            return;
+        }
+        double now=PotionSession.Now;
+        if(now<nextSample) return;
+        nextSample=now+.1;
+        string kind=unit?"U":monster?"M":"P";
+        int id=unit?unit.ObjectId:monster?monster.ObjectId:player.ObjectId;
+        var session=CombatSession.Current;
+        var cast=session?.Cast(kind,id);
+        var state=session?.Status(kind,id);
+        string line=cast==null?"":SkillPresentation.Name(cast.Skill)+"  "+cast.Progress(now).ToString("P0");
+        if(state!=null)
+            foreach(var e in state.Effects)
+            {
+                if(e.Until<=now) continue;
+                if(line.Length>120){ line+=" …"; break; }
+                line+=$"   {e.Kind} ×{e.Stacks} {System.Math.Ceiling(e.Until-now)}s";
+            }
+        if(!scope && line.Length>0)
+        {
+            scope=new GameObject("Observed combat",typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            scope.gameObject.layer=panel.gameObject.layer;
+            var r=scope.rectTransform;
+            r.SetParent(panel,false);
+            r.anchorMin=r.anchorMax=r.pivot=new Vector2(.5f,0);
+            r.sizeDelta=new Vector2(width,46);
+            r.anchoredPosition=new Vector2(0,-46);
+            scope.color=new Color(1,.89f,.65f);
+            scope.raycastTarget=scope.richText=false;
+            scope.alignment=TextAlignmentOptions.Top;
+            scope.enableAutoSizing=true;scope.fontSizeMin=10;scope.fontSizeMax=15;
+        }
+        if(scope){scope.text=line;scope.gameObject.SetActive(line.Length>0);}
+    }
 
     private void OnEnable() { if (manager) Bind(); }
     private void Start()
@@ -54,6 +97,8 @@ public sealed class TargetInfoUI : MonoBehaviour
 
     private void Unsubscribe()
     {
+        if(scope) scope.gameObject.SetActive(false);
+        nextSample=0;
         if(unit) unit.Vitals-=OnHealth;
         unit=null;
         if (monster) monster.ServerHealthChanged -= OnHealth;

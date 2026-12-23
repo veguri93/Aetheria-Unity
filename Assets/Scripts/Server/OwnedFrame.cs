@@ -14,7 +14,8 @@ internal sealed class OwnedFrame
     internal Vector3 Position;
     internal float Yaw;
     internal double Received;
-    internal bool Mobile=>Kind is "Creature" or "Spirit" or "Companion" or "Guardian" or "Support";
+    internal bool Mobile=>MobileKind(Kind);
+    internal static bool MobileKind(string kind)=>kind is "Creature" or "Spirit" or "Companion" or "Guardian" or "Support";
     internal static bool Order(string command)=>command is "Follow" or "Stay" or "Attack" or "Assist" or
         "Defend" or "Passive" or "Return" or "Dismiss";
 

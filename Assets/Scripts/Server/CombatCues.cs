@@ -41,6 +41,17 @@ internal sealed class CombatCues
         animator.Play(hash,0,0);
         return true;
     }
+    internal void Resume(ActionEvent a,Component source)
+    {
+        // Seek a compatible clip without publishing a new start, sound or impact.
+        var animator=source.GetComponentInChildren<Animator>();
+        int hash=Animator.StringToHash("Base Layer.Casting");
+        if(animator && animator.isActiveAndEnabled && animator.runtimeAnimatorController && animator.HasState(0,hash))
+        {
+            animator.Play(hash,0,a.Progress(PotionSession.Now));
+            windups[a.Id]=animator;
+        }
+    }
     internal void Emit(ActionEvent a,Component source,Component target,int owner)
     {
         var cue=new Cue(a,source,target);

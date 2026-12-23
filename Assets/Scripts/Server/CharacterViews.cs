@@ -169,7 +169,7 @@ internal sealed class CharacterViews
             Require(next.Key == prior.Key && next.Catalog == prior.Catalog);
         }
         bool invalidate = next.Session == owner && Metadata != null &&
-            (Metadata.Revision != next.Digest || next.Catalog != "legacy");
+            (Metadata.CharacterRevision != next.Digest || next.Catalog != "legacy");
         if (invalidate) Metadata = null;
         actors[next.Session] = next;
         if (next.Session == owner)

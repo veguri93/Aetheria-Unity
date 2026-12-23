@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 public sealed class OwnedPanel : MonoBehaviour
 {
-    static readonly string[] Orders={"Follow","Stay","Attack","Assist","Defend","Passive","Return","Dismiss"};
+    internal static readonly string[] Orders={"Follow","Stay","Attack","Assist","Defend","Passive","Return","Dismiss"};
     static readonly Color Gold=new(.94f,.79f,.49f);
     static readonly Color Ink=new(.074f,.064f,.075f,.96f);
     OwnedRegistry registry;
@@ -17,6 +17,70 @@ public sealed class OwnedPanel : MonoBehaviour
     Button prev,next;
     readonly Dictionary<string,Button> buttons=new();
     double refreshAt;
+    TMP_Text description,feedback,ability,restriction,timers;
+    Image badge,icon;
+    Button earlier,later;
+    int index,shown;
+    SkillDatabase skills;
+    void BuildDetails(float y)
+    {
+        if(!description)
+        {
+            skills=FindAnyObjectByType<SkillsWindowUI>(FindObjectsInactive.Include)?.Database;
+            description=Label(frame,"Description",0,234,13);
+            feedback=Label(frame,"Order result",0,234,14);
+            ability=Label(frame,"Ability",0,152,14);
+            timers=Label(frame,"Timing",0,234,13);
+            restriction=Label(frame,"Restrictions",0,234,13);
+            badge=Box(frame,"Template",-77,8,19,19,Color.white);
+            title.rectTransform.sizeDelta=new Vector2(128,22);
+            icon=Box(frame,"Skill",-75,0,18,18,Color.white);
+            earlier=Make("‹",-108,0,26,()=>index--);
+            later=Make("›",108,0,26,()=>index++);
+        }
+        void Place(Component c,float x,float dy)=>((RectTransform)c.transform).anchoredPosition=new Vector2(x,-y-dy);
+        Place(description,0,0);Place(feedback,0,21);
+        Place(earlier,-108,46);Place(later,108,46);Place(icon,-75,49);
+        Place(ability,12,47);Place(timers,0,72);Place(restriction,0,94);
+        index=shown=0;
+        badge.sprite=OwnedRegistry.Asset<Sprite>(bound.Definition.Text("iconKey"))??RegistryDisplay.Neutral;
+        description.text=bound.Spawn.Kind+"   "+bound.Definition.Text("description");
+    }
+    void Details()
+    {
+        feedback.text=registry.Feedback??"";
+        var a=bound.Availability;
+        var list=bound.Definition.ValueKind==System.Text.Json.JsonValueKind.Object?
+            bound.Definition.GetProperty("abilities"):default;
+        int count=a?.Rows.Length??(list.ValueKind==System.Text.Json.JsonValueKind.Array?list.GetArrayLength():0);
+        earlier.interactable=later.interactable=count>1;
+        icon.enabled=count>0;
+        if(count==0)
+        {
+            ability.text=a==null?"Awaiting ability state":"No abilities";
+            timers.text=restriction.text="";
+            return;
+        }
+        index=(index%count+count)%count;
+        int id=a==null?list[index].GetProperty("id").GetInt32():a.Rows[index].Skill;
+        if(shown!=id) { icon.sprite=skills.DisplaySkill(id).Icon;shown=id; }
+        string target="";
+        if(list.ValueKind==System.Text.Json.JsonValueKind.Array)
+            foreach(var spec in list.EnumerateArray())
+                if(spec.GetProperty("id").GetInt32()==id)
+                {
+                    target=spec.Text("target")+(spec.GetProperty("friendly").GetBoolean()?" (allies)":"");
+                    break;
+                }
+        ability.text=$"{index+1}/{count}  {SkillPresentation.Name(id)}  {target}";
+        if(a==null){timers.text="Awaiting availability";restriction.text="";return;}
+        var row=a.Rows[index];
+        double elapsed=PotionSession.Now-a.Time;
+        string Left(int ms)=>Math.Max(0,ms/1000d-elapsed).ToString("0.0")+"s";
+        timers.text=$"MP {row.Cost} of {a.Mp}/{a.MaxMp}   Reuse {Left(row.Ms)}   Gate {Left(a.Next)}";
+        restriction.text=row.Flags==0?"No reported restrictions":row.Flags.ToString();
+        if(a.Action!=0) notice.text=$"Casting  {SkillPresentation.Name(a.Skill)}  {Left(a.Remaining)}";
+    }
     internal static OwnedPanel Create(OwnedRegistry registry)
     {
         var stats=FindAnyObjectByType<PlayerStatsUI>(FindObjectsInactive.Include);
@@ -124,11 +188,16 @@ public sealed class OwnedPanel : MonoBehaviour
             buttons.Clear();
             bool mobile=unit.Spawn.Mobile;
             float height=mobile?250:160;
+            if(registry.Engineering)
+            {
+                BuildDetails(height-5);
+                height+=119;
+            }
             ((RectTransform)transform).sizeDelta=new Vector2(262,height);
             frame.sizeDelta=new Vector2(258,height-4);
             foreach(string order in Orders)
             {
-                if(!mobile && order!="Dismiss") continue;
+                if(!unit.Supports(order)) continue;
                 int i=buttons.Count;
                 buttons[order]=Make(order,mobile?(i%2==0?-58:58):0,126+29*(i/2),mobile?111:228,()=>{
                     if(bound!=unit || !unit) return;
@@ -152,6 +221,7 @@ public sealed class OwnedPanel : MonoBehaviour
             attempt!=null && PotionSession.Now-attempt.Received<1.25?
                 (attempt.Event=="trigger"?"Triggered  ":"Attempted  ")+SkillPresentation.Name(attempt.Skill):
             (unit.Fallback?"Missing model #":"Model #")+unit.Spawn.Model+"   /   Template #"+unit.Spawn.Template;
+        if(registry.Engineering) Details();
         foreach(var pair in buttons)
         {
             var target=pair.Key=="Attack"?TargetManager.Instance?.CurrentTarget:null;

@@ -7,11 +7,11 @@ using System.Threading.Tasks;
 // Immutable for the selection, entry and gameplay lifetime of one TLS session.
 internal readonly struct EntryCapabilities
 {
-    private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133, Views = 139, Training = 142, Presentation = 146 }
-    private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units, Option.Views, Option.Training, Option.Presentation };
-    internal readonly bool Potions, Monsters, SkillPoints, Views, Training, Presentation, Units;
+    private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133, Views = 139, Training = 142, Presentation = 146, Engineering = 150 }
+    private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units, Option.Views, Option.Training, Option.Presentation, Option.Engineering };
+    internal readonly bool Potions, Monsters, SkillPoints, Views, Training, Presentation, Units, Engineering;
 
-    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false, bool views = false, bool training = false, bool presentation = false, bool units = false)
+    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false, bool views = false, bool training = false, bool presentation = false, bool units = false, bool engineering = false)
     {
         Potions = potions;
         Monsters = monsters;
@@ -20,6 +20,7 @@ internal readonly struct EntryCapabilities
         Training = training;
         Presentation = presentation;
         Units = units;
+        Engineering = engineering && units && presentation;
     }
 
     private bool Enabled(Option option) => option switch
@@ -27,6 +28,7 @@ internal readonly struct EntryCapabilities
         Option.Potions => Potions,
         Option.Combat or Option.Effects => Monsters,
         Option.SkillPoints => SkillPoints,
+        Option.Engineering => Engineering,
         Option.Units => Units,
         Option.Views => Views,
         Option.Training => Training,
@@ -44,13 +46,16 @@ internal readonly struct EntryCapabilities
     }
 
     internal enum Stage { Snapshot, AwaitingBaseline, Playing }
-    internal enum Route { Gameplay, InitialPotion, Potion, Monster, Pose, SkillPoints, View, Training, Presentation, Unit }
+    internal enum Route { Gameplay, InitialPotion, Potion, Monster, Pose, SkillPoints, View, Training, Presentation, Unit, Engineering }
 
     internal Route Classify(ushort id, Stage stage)
     {
         // Keep the inbound direction explicit, even for the original low IDs.
         switch (id)
         {
+            case 152 when Engineering && stage==Stage.Playing:
+            case 153 when Engineering:
+            case 154 when Engineering: return Route.Engineering;
             case 134 when Units: return Route.Unit;
             case 147 when Presentation:
             case 148 when Presentation:
@@ -231,6 +236,7 @@ internal sealed class GameplayChannel : IDisposable
                 else
                 {
                     var route = requested.Classify(frame.Type, stage);
+                    if(route==EntryCapabilities.Route.Engineering) EngineeringFrame.Decode(frame);
                     if(route==EntryCapabilities.Route.Unit) OwnedFrame.Decode(frame);
                     if(status!=null && stage==EntryCapabilities.Stage.Snapshot)
                     {

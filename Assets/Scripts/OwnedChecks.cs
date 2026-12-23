@@ -47,7 +47,7 @@ static class OwnedChecks
         }
         EditorApplication.ExitPlaymode();
     }
-    sealed class Duplex:MemoryStream{
+    internal sealed class Duplex:MemoryStream{
         internal MemoryStream sent=new MemoryStream();
         internal Duplex(params ClientPacket[] packets){
             using(var w=new BinaryWriter(this,Encoding.UTF8,true))

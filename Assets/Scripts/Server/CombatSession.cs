@@ -44,7 +44,43 @@ internal sealed class CombatSession
     readonly Key local;
     readonly CombatWire wire=new();
     readonly Dictionary<Key,long> life=new(), revisions=new();
-    readonly HashSet<Key> dead=new();
+    readonly HashSet<Key> dead=new(), retired=new(), confirmed=new();
+    bool Scoped=>OwnedRegistry.Current?.Engineering==true;
+    internal bool TargetLife(int kind,int id,out long value)
+    {
+        var key=(kind==0?"P":"M",id);
+        return life.TryGetValue(key,out value) && confirmed.Contains(key) && !dead.Contains(key) && !retired.Contains(key);
+    }
+    bool Obsolete(Actor a)=>a.Kind=="U" && OwnedRegistry.Current?.Matches(a)!=true ||
+        life.TryGetValue(a.Key,out var old) && (a.Life<old || a.Life==old && retired.Contains(a.Key));
+
+    internal void Recover(EngineeringFrame frame)
+    {
+        if(this!=Current || !Scoped) return;
+        var a=frame.Pending;
+        if(a==null)
+        {
+            foreach(var item in casts)
+                if(item.Value.Id==frame.Action)
+                {
+                    casts.Remove(item.Key);
+                    Cues.End(item.Value);
+                    break;
+                }
+            return;
+        }
+        var key=a.Source.Key;
+        if(terminal.Contains(a.Id) || Obsolete(a.Source) || Obsolete(a.Target) ||
+            dead.Contains(key) || dead.Contains(a.Target.Key) || !Resolve(key) ||
+            (a.Target.Kind!="X" && !Resolve(a.Target.Key))) return;
+        if(actions.TryGetValue(a.Id,out var first) && (!a.Source.Equals(first.Source) ||
+            a.Root!=first.Root || a.Skill!=first.Skill)) return;
+        if(casts.TryGetValue(key,out var old) && old.Id>=a.Id) return;
+        if(!Observe(a.Source,false) || !Observe(a.Target,false)) return;
+        if(casts.TryGetValue(key,out old)) Cues.End(old);
+        casts[key]=a;
+        Cues.Resume(a,Resolve(key));
+    }
     readonly Dictionary<Key,State> states=new();
     readonly Dictionary<Key,ActionEvent> casts=new();
     readonly Dictionary<long,ActionEvent> actions=new();
@@ -81,24 +117,39 @@ internal sealed class CombatSession
         }
     }
 
-    bool Observe(Actor actor)
+    bool Observe(Actor actor,bool proof=true)
     {
         if(actor.Kind=="X") return true;
         if(actor.Kind=="U" && OwnedRegistry.Current?.Matches(actor)!=true) return false;
         var key=actor.Key;
         if(life.TryGetValue(key,out long old))
         {
-            if(actor.Life<old) return false;
-            if(actor.Life==old) return true;
+            if(Obsolete(actor)) return false;
+            if(actor.Life==old)
+            {
+                if(proof && Resolve(key)) confirmed.Add(key);
+                return true;
+            }
             Reset(key);
             dead.Remove(key);
         }
+        retired.Remove(key);
+        confirmed.Remove(key);
+        if(proof && Resolve(key)) confirmed.Add(key);
         life[key]=actor.Life;
         return true;
     }
     void Reset(Key key)
     {
         states.Remove(key);
+        if(Scoped)
+        {
+            foreach(var other in casts.Where(p=>p.Key!=key && p.Value.Target.Key==key).ToArray())
+            {
+                casts.Remove(other.Key);
+                Cues.End(other.Value);
+            }
+        }
         if(casts.Remove(key,out var cast)) Cues.End(cast);
         Cues.Forget(key);
         if(key==local)
@@ -117,7 +168,8 @@ internal sealed class CombatSession
     {
         var key=(kind,id);
         Reset(key);
-        if(life.TryGetValue(key,out var value) && value<long.MaxValue) life[key]=value+1;
+        if(life.ContainsKey(key)) retired.Add(key);
+        confirmed.Remove(key);
         dead.Remove(key);
     }
     internal void Respawn(string kind,int id)
@@ -158,9 +210,8 @@ internal sealed class CombatSession
     {
         if(a.Sequence<=Sequence) return;
         Sequence=a.Sequence;
-        bool Stale(Actor actor)=>actor.Kind=="U" && OwnedRegistry.Current?.Matches(actor)!=true ||
-            life.TryGetValue(actor.Key,out var known) && actor.Life<known;
-        if(Stale(a.Source) || Stale(a.Target)) return;
+        if(Obsolete(a.Source) || Obsolete(a.Target)) return;
+        if(a.Kind=="start" && (terminal.Contains(a.Id) || casts.TryGetValue(a.Source.Key,out var running) && running.Id>=a.Id)) return;
         if(actions.TryGetValue(a.Id,out var first))
         {
             if(first.Root!=a.Root || first.Skill!=a.Skill || a.Kind=="start" ||
@@ -213,6 +264,7 @@ internal sealed class CombatSession
 
     internal void Tick()
     {
+        OwnedRegistry.Current?.Tick();
         double now=PotionSession.Now;
         expired.Clear();
         foreach(var pair in states)
@@ -244,7 +296,8 @@ internal sealed class CombatSession
     }
     bool Outside(Key key)
     {
-        if(PrivateUnit(key)) return false;
+        // Engineering scope includes both endpoints and is invalidated by 148/154.
+        if(Scoped || PrivateUnit(key)) return false;
         var actor=Resolve(key);
         if(!actor || !LocalPlayer.Instance) return true;
         var d=actor.transform.position-LocalPlayer.Instance.Position;
@@ -253,7 +306,7 @@ internal sealed class CombatSession
     internal void Clear()
     {
         Cues.Clear();
-        states.Clear(); casts.Clear(); life.Clear(); dead.Clear(); revisions.Clear();
+        states.Clear(); casts.Clear(); life.Clear(); dead.Clear(); retired.Clear(); confirmed.Clear(); revisions.Clear();
         actions.Clear(); recent.Clear(); terminal.Clear(); results.Clear(); Mask=0;
     }
 }

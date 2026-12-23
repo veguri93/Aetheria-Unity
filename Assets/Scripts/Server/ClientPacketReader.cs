@@ -5,6 +5,7 @@ public class ClientPacketReader
 {
     private readonly Stream _stream;
     private int reading;
+    static readonly System.Text.UTF8Encoding Strict=new(false,true);
 
     public ClientPacketReader(Stream stream)
     {
@@ -36,6 +37,11 @@ public class ClientPacketReader
             throw new InvalidDataException("Invalid potion frame length.");
         byte[] data = new byte[length - 2];
         await ReadExactlyAsync(data, data.Length).ConfigureAwait(false);
+
+        // Only the text namespaces. Selection, metadata and admission have binary frames.
+        if(packetType is >=4 and <=103 or >=115 and <=135 or >=139 and <=154)
+            try { Strict.GetCharCount(data); }
+            catch(System.Text.DecoderFallbackException e) { throw new InvalidDataException("Invalid gameplay UTF-8.",e); }
 
         return new ClientPacket(
             packetType,

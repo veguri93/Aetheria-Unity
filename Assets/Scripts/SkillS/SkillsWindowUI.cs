@@ -5,6 +5,7 @@ public class SkillsWindowUI : MonoBehaviour
 {
     [SerializeField]
     private SkillDatabase skillDatabase;
+    internal SkillDatabase Database=>skillDatabase;
 
     [SerializeField]
     private Transform activeContent;
