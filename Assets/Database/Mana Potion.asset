@@ -16,9 +16,10 @@ MonoBehaviour:
     itemId: 2002
     itemName: Mana Potion
     type: Potion
-    description: "Potion details unavailable."
-    icon: {fileID: 21300000, guid: fcd1198023b10054db77d9d96cc62083, type: 3}
+    description: Potion used to heal your Mana Instantly, Power 150.
+    icon: {fileID: 21300000, guid: c9b82e0d50e7a9d4b9216ae05e6724d0, type: 3}
     prefab: {fileID: 0}
+    gripReference: 0
     groundPosition: {x: 0, y: 0, z: 0}
     groundRotation: {x: 0, y: 0, z: 0}
     groundScale: {x: 1, y: 1, z: 1}

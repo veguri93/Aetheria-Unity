@@ -16,9 +16,10 @@ MonoBehaviour:
     itemId: 2005
     itemName: Instant Health Potion
     type: Potion
-    description: "Potion details unavailable."
-    icon: {fileID: 21300000, guid: e94228ec8cbee0042be780c8513be0a5, type: 3}
+    description: Potion used to heal instantly for 200 HP.
+    icon: {fileID: 21300000, guid: 71b84c0dbb06e3843affea9ed920e105, type: 3}
     prefab: {fileID: 0}
+    gripReference: 0
     groundPosition: {x: 0, y: 0, z: 0}
     groundRotation: {x: 0, y: 0, z: 0}
     groundScale: {x: 1, y: 1, z: 1}

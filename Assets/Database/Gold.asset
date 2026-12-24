@@ -14,11 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemVisualAsset
   definition:
     itemId: 2003
-    itemName: Gold
+    itemName: Veyr
     type: Currency
-    description: Currency used for purchases.
-    icon: {fileID: 21300000, guid: e7ed17a908ef7a049af287c1de2394e0, type: 3}
+    description: World of Aetheria Currency, used to shop for goods.
+    icon: {fileID: 21300000, guid: 587f788405785e747a0aeb775886dc75, type: 3}
     prefab: {fileID: 0}
+    gripReference: 0
     groundPosition: {x: 0, y: 0, z: 0}
     groundRotation: {x: 0, y: 0, z: 0}
     groundScale: {x: 1, y: 1, z: 1}
