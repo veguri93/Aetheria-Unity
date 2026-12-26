@@ -48,6 +48,13 @@ public sealed class WarehouseWindow : MonoBehaviour
         return true;
     }
 
+    internal static bool CanSend(ushort type,string payload)
+    {
+        if(type==121) return true;
+        var fields=payload.Split('|');
+        return instance && instance.session!=null && instance.session.Mode==(type==118?WarehouseSession.Deposit:WarehouseSession.Withdraw) &&
+            fields.Length==4 && int.TryParse(fields[2],out int id) && instance.session.Source(id)!=null;
+    }
     private static void Send(ushort type, string payload)
     {
         var connection = GameServerConnection.Instance;
@@ -215,13 +222,13 @@ public sealed class WarehouseWindow : MonoBehaviour
         int row = 0;
         foreach (var item in ClientInventory.Items.OrderBy(i => i.ObjectId))
         {
-            if (item.IsQuestItem || item.IsEquipped || item.Quantity <= 0) continue;
+            if (!ItemPolicy.Allowed(item.ItemId,ItemRight.Warehouse) || item.IsEquipped || item.Quantity <= 0) continue;
             AddRow(bag, row++, item, 0, ready && deposit);
         }
         FinishList(bag, row, "No eligible items");
         row = 0;
         foreach (var entry in session.Items.Values.OrderBy(e => e.Item.ObjectId))
-            AddRow(vault, row++, entry.Item, entry.Enchant, ready && !deposit);
+            if(ItemPolicy.Allowed(entry.Item.ItemId,ItemRight.Warehouse)) AddRow(vault, row++, entry.Item, entry.Enchant, ready && !deposit);
         FinishList(vault, row, "Your warehouse is empty");
     }
 

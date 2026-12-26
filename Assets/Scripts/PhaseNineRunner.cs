@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 static class PhaseNineRunner
 {
     const string Root = "Builds/Catalog/", Index = "CatalogRun";
-    static readonly string[] Keys={"EngineeringChecks","OwnedChecks","PresentationChecks","TrainingChecks","CatalogChecks","Aetheia.MovementReplay","MonsterSync","ReplayPotion","ProgressionChecks","VisibilityChecks","CombatChecks","EffectsChecks"};
+    static readonly string[] Keys={"QuestInventoryChecks","EngineeringChecks","OwnedChecks","PresentationChecks","TrainingChecks","CatalogChecks","Aetheia.MovementReplay","MonsterSync","ReplayPotion","ProgressionChecks","VisibilityChecks","CombatChecks","EffectsChecks"};
     static PhaseNineRunner() => EditorApplication.update+=Tick;
     static void Tick()
     {
@@ -20,6 +20,8 @@ static class PhaseNineRunner
             if(!File.Exists(Root+"start"))return;
             File.Delete(Root+"start");
             if(SceneManager.GetActiveScene().isDirty) return; EditorSceneManager.OpenScene("Assets/_Recovery/0.unity");
+            ItemImportChecks.Audit();
+            ItemImportChecks.Verify();
             EntryChecks.Run();
             i=0;
         }

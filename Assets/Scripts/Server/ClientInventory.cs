@@ -10,6 +10,13 @@ public static class ClientInventory
     public static IReadOnlyCollection<ClientItemInstance> Items =>
         _items.Values;
 
+    internal static void Replace(Dictionary<int,ClientItemInstance> snapshot)
+    {
+        _items.Clear();
+        foreach(var pair in snapshot) _items.Add(pair.Key,pair.Value);
+        NotifyChanged();
+    }
+
     public static void Clear()
     {
         _items.Clear(); NotifyChanged();

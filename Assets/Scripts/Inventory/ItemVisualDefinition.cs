@@ -14,6 +14,11 @@ public class ItemVisualDefinition
     [SerializeField]
     private string type;
 
+    [SerializeField] private string itemCategory;
+    [SerializeField] private string iconKey;
+    public string CategoryLabel=>EquipmentDetails.Item(itemId).Text("itemCategory")??itemCategory;
+    public string IconKey=>EquipmentDetails.Item(itemId).Text("iconKey")??iconKey;
+
     [TextArea(2, 5)]
     [SerializeField]
     private string description;

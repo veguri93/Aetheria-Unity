@@ -252,6 +252,7 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
+        if(item.IsQuestItem || !ItemPolicy.Actionable(item.ItemId)) return;
         if (item.IsEquipped)
         {
             GameServerConnection.Instance?

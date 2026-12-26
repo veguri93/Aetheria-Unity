@@ -16,6 +16,8 @@ MonoBehaviour:
     itemId: 2006
     itemName: Mana Regeneration Potion
     type: Potion
+    itemCategory: Consumable
+    iconKey: icon.mana_potion
     description: Potion used to heal your mana over few seconds.
     icon: {fileID: 21300000, guid: cdaee80f8b1324641a006d2e7025bcf7, type: 3}
     prefab: {fileID: 0}

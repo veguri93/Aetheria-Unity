@@ -16,9 +16,12 @@ MonoBehaviour:
     itemId: 1004
     itemName: Crystalbranch
     type: Staff
+    itemCategory: Weapon
+    iconKey: icon.weapon_iron_sword
     description: Staff Made By Wood that being empowered by Crystal of Life.
     icon: {fileID: 21300000, guid: bda6b5f4eacb64c4c911d03249d13cb6, type: 3}
     prefab: {fileID: 919132149155446097, guid: 2e438f6a4d0a2ad46b33b3ad3c729c8b, type: 3}
+    gripReference: 0
     groundPosition: {x: 0, y: 2, z: 0}
     groundRotation: {x: 180, y: 0, z: 0}
     groundScale: {x: 2, y: 2, z: 2}

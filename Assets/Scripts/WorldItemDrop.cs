@@ -13,6 +13,7 @@ public class WorldItemDrop : MonoBehaviour
     private GameObject _spawnedVisual;
 
     public int ObjectId { get; private set; }
+    public string ItemCategoryName=>ItemPolicy.Lookup(ItemId)?.Category.ToString();
     public int ItemId { get; private set; }
     public int Quantity { get; private set; }
 

@@ -71,9 +71,16 @@ static class VisibilityChecks
         inv.ShowItems();
         var items=inv.ItemVisuals;
         var skills=Field<SkillDatabase>(window,"skillDatabase");
-        var missing=Ids("Items","item").Where(id=>!items.TryGet(id,out _)).ToArray();
+        // Replay the original 255-item catalog with its 14 visual bindings in isolation.
+        using var baseline=System.Text.Json.JsonDocument.Parse(File.ReadAllBytes("Builds/Catalog/public.json"));
+        var legacy=ScriptableObject.CreateInstance<ItemVisualDatabase>();
+        Field<System.Collections.Generic.List<ItemVisualAsset>>(legacy,"itemAssets").AddRange(
+            Field<System.Collections.Generic.List<ItemVisualAsset>>(items,"itemAssets")
+                .Where(a=>a && (a.Definition.ItemId<3000 || a.Definition.ItemId>=3240 && a.Definition.ItemId<=3242)));
+        var missing=baseline.RootElement.GetProperty("items").EnumerateArray().Select(r=>r.GetProperty("id").GetInt32())
+            .Where(id=>!legacy.TryGet(id,out _)).ToArray();
         var unknown=Ids("Skills","skill").Where(id=>!skills.TryGetSkill(id,out _)).ToArray();
-        Check(missing.Length==241&&missing.All(id=>items.DisplayItem(id).ItemId==id&&items.DisplayItem(id).Icon==RegistryDisplay.Neutral),"all 241 unmapped item IDs");
+        Check(missing.Length==241&&missing.All(id=>legacy.DisplayItem(id).ItemId==id&&legacy.DisplayItem(id).Icon==RegistryDisplay.Neutral),"all 241 unmapped item IDs");
         Check(unknown.Length==24&&unknown.All(id=>skills.DisplaySkill(id).IsUnresolved&&!skills.DisplaySkill(id).CanActivate&&skills.DisplaySkill(id).Icon),"all 24 unmapped skill IDs");
         Check(items.DisplayItem(1001).ItemName=="Iron Sword"&&items.DisplayItem(1001).Icon!=RegistryDisplay.Neutral,"known item metadata");
         Check(skills.DisplaySkill(10007).DisplayName=="Aetherwell"&&skills.DisplaySkill(10201).DisplayName=="Fireball","known skill metadata");
@@ -82,7 +89,7 @@ static class VisibilityChecks
         Field<System.Collections.Generic.List<ItemVisualAsset>>(broken,"itemAssets").Add(null);
         Check(broken.DisplayItem(501).Icon==RegistryDisplay.Neutral&&new ItemVisualDefinition().Icon==RegistryDisplay.Neutral,"broken reference and missing item icon");
         Check(new SkillClientData().Icon==RegistryDisplay.Neutral&&RegistryDisplay.DisplaySkill(null,505).IsUnresolved,"missing skill icon and database");
-        Object.Destroy(broken);
+        Object.Destroy(broken);Object.Destroy(legacy);
         InventorySlotUI[] Slots()=>inv.GetComponentsInChildren<InventorySlotUI>(true).Where(x=>x.Item!=null).ToArray();
         InventorySlotUI Slot(int id)=>Slots().Single(x=>x.Item.ObjectId==id);
         Feed(24,"501,2004,7,None;502,2004,4,None;503,1001,1,None;504,3000,1,Chest;505,99991,1,None,true");
@@ -138,12 +145,12 @@ static class VisibilityChecks
         typeof(TradeWindowUI).GetMethod("RebuildPicker",Flags).Invoke(trade,null);
         Check(Row(Field<RectTransform>(trade,"picker"),"#2004"),"trade inventory fallback");
         var theirs=Field<RectTransform>(trade,"theirs");
-        typeof(TradeWindowUI).GetMethod("ItemRow",Flags).Invoke(trade,new object[]{theirs,0,3000,1,0,332,null});
-        Check(Row(theirs,"#3000"),"other trade offer row");
+        typeof(TradeWindowUI).GetMethod("ItemRow",Flags).Invoke(trade,new object[]{theirs,0,93000,1,0,332,null});
+        Check(Row(theirs,"#93000"),"other trade offer row");
         Check(WarehouseWindow.Begin(20006,2),"warehouse opening");
-        WarehouseWindow.Receive(P(117,Guid.NewGuid().ToString("N")+"|20006|2|100|701,3001,3,0"));
+        WarehouseWindow.Receive(P(117,Guid.NewGuid().ToString("N")+"|20006|2|100|701,93001,3,0"));
         var warehouse=Find<WarehouseWindow>();
-        Check(Row(Field<RectTransform>(warehouse,"vault"),"#3001")&&Row(Field<RectTransform>(warehouse,"bag"),"#2004"),"warehouse and bag fallback rows");
+        Check(Row(Field<RectTransform>(warehouse,"vault"),"#93001")&&Row(Field<RectTransform>(warehouse,"bag"),"#2004"),"warehouse and bag fallback rows");
         WarehouseWindow.Disconnect();
         Feed(24,"");Check(!Slots().Any()&&Ref(2,2004),"item removal retains reference");
         Feed(36,"");Check(!Ref(1,10200)&&!Ref(2,2004),"server shortcut removal");

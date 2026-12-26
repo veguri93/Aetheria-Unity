@@ -65,6 +65,20 @@ public class SkillShortcutSlotUI :
             ? icon.sprite
             : null;
 
+    private void OnEnable()
+    {
+        ClientInventory.Changed+=RefreshItemPolicy;
+        RefreshItemPolicy();
+    }
+    private void OnDisable()=>ClientInventory.Changed-=RefreshItemPolicy;
+    private void RefreshItemPolicy()
+    {
+        if(shortcutType!=ShortcutType.Item)return;
+        unavailable=!ItemPolicy.Actionable(referenceId);
+        if(icon)icon.color=unavailable?new Color(.42f,.42f,.42f,.72f):Color.white;
+        if(keyText)keyText.text=(slotNumber<=12?$"F{slotNumber}":"")+(unavailable?" OFF":"");
+    }
+
     private void Awake()
     {
         playerInteraction =
@@ -216,7 +230,7 @@ public class SkillShortcutSlotUI :
         referenceId =
             id;
 
-        unavailable = type==ShortcutType.Skill && TrainingSession.Current is TrainingSession session &&
+        unavailable = type==ShortcutType.Item && !ItemPolicy.Actionable(id) || type==ShortcutType.Skill && TrainingSession.Current is TrainingSession session &&
             !session.Allows(slotNumber,id);
         if(icon) icon.color=unavailable ? new Color(.42f,.42f,.42f,.72f) : Color.white;
         if(keyText) keyText.text=(slotNumber<=12 ? $"F{slotNumber}" : "")+(unavailable ? " OFF" : "");
@@ -308,7 +322,7 @@ public class SkillShortcutSlotUI :
 
         (dragSource as InventorySlotUI)?.MarkDropHandled();
 
-        if (dragSource.ShortcutReferenceId <= 0)
+        if (dragSource.ShortcutReferenceId <= 0 || dragSource.ShortcutType==ShortcutType.Item && !ItemPolicy.Actionable(dragSource.ShortcutReferenceId))
             return;
 
         if (dragSource is SkillShortcutSlotUI sourceSlot)

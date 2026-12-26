@@ -49,7 +49,7 @@ public class InventorySlotUI :
         ShortcutType.Item;
 
     public int ShortcutReferenceId =>
-        item != null
+        item != null && !item.IsQuestItem && ItemPolicy.Actionable(item.ItemId)
             ? item.ItemId
             : 0;
 
@@ -80,7 +80,7 @@ public class InventorySlotUI :
         PointerEventData eventData)
     {
         InventoryUI.InterruptTooltips();
-        if (eventData.pointerDrag == null)
+        if (inventoryUI && inventoryUI.ShowingQuests || eventData.pointerDrag == null)
             return;
 
         eventData.pointerDrag.GetComponent<InventorySlotUI>()?.MarkDropHandled();
@@ -142,7 +142,7 @@ public class InventorySlotUI :
         else if (potionFeedback) potionFeedback.enabled = false;
 
         quantityText.text =
-            item.Quantity > 999
+            item.IsQuestItem ? item.Quantity.ToString() : item.Quantity > 999
                 ? "999+"
                 : potion || item.Quantity > 1
                     ? item.Quantity.ToString()
@@ -206,6 +206,7 @@ public class InventorySlotUI :
             return;
         }
 
+        if(item.IsQuestItem) return;
         if (eventData.button ==
             PointerEventData.InputButton.Right)
         {
@@ -236,7 +237,7 @@ public class InventorySlotUI :
         InventoryUI.InterruptTooltips();
 
         if (eventData.button != PointerEventData.InputButton.Left || InventoryUI.ItemInteractionDialogOpen ||
-            item == null || !isActiveAndEnabled || !ClientInventory.TryGetItem(item.ObjectId, out var current) || current.IsEquipped)
+            item == null || !isActiveAndEnabled || !ClientInventory.TryGetItem(item.ObjectId, out var current) || current.IsQuestItem || current.IsEquipped)
             return;
 
         if (rootCanvas == null)

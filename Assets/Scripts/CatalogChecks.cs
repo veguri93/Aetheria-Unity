@@ -93,7 +93,7 @@ static class CatalogChecks
         var data=File.ReadAllBytes(D+"public.json");
         string path=D+"fixture.bin";
         File.Delete(path);
-        PublicMetadata Load(Duplex stream)=>PublicMetadata.Fetch(stream,path,default).GetAwaiter().GetResult();
+        PublicMetadata Load(Duplex stream)=>PublicMetadata.Fetch(stream,path,default,requirePolicies:false).GetAwaiter().GetResult();
         var cold=new Duplex(Frames(data));
         var snapshot=Load(cold);
         var sent=cold.sent.ToArray();

@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5020
     itemName: Beast Fang
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.beast_fang
     description: Craft Item
     icon: {fileID: 21300000, guid: 97f08a3fc98c7a5488875cde97b937a7, type: 3}
     prefab: {fileID: 0}

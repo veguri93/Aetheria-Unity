@@ -16,6 +16,8 @@ MonoBehaviour:
     itemId: 2001
     itemName: Health Potion
     type: Potion
+    itemCategory: Consumable
+    iconKey: icon.health_potion
     description: Health Potion that heals you for several seconds.
     icon: {fileID: 21300000, guid: a758985d07d4636429e57d8f25c91c4c, type: 3}
     prefab: {fileID: 0}

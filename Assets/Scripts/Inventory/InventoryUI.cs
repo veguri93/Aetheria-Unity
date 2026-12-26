@@ -36,7 +36,7 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
         InterruptTooltips();
         if (ItemInteractionDialogOpen || !ClientInventory.TryGetItem(objectId, out var current) || current.Quantity <= 0)
             return;
-        GameServerConnection.Instance?.SendItemActionRequest(current.ObjectId);
+        if(!current.IsQuestItem && ItemPolicy.Actionable(current.ItemId)) GameServerConnection.Instance?.SendItemActionRequest(current.ObjectId);
     }
     public void TryDropOutsideInventory(int objectId, PointerEventData pointer)
     {
@@ -100,7 +100,7 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
         }
         else ConfirmWorldDrop(generation, 1);
     }
-    private static bool CanDrop(ClientItemInstance item) => item.HasDropRules && item.Droppable &&
+    internal static bool CanDrop(ClientItemInstance item) => ItemPolicy.Allowed(item.ItemId,ItemRight.Drop) && item.HasDropRules && item.Droppable &&
         !item.IsQuestItem && !item.IsEquipped && item.Quantity > 0;
     private bool TryGetPendingDrop(out ClientItemInstance current) =>
         ClientInventory.TryGetItem(dropObjectId, out current) && CanDrop(current) &&
@@ -301,6 +301,7 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
     private readonly List<int> itemOrder =
         new();
 
+    internal bool ShowingQuests=>currentView==InventoryView.QuestItems;
     private InventoryView currentView =
         InventoryView.Items;
 
@@ -345,6 +346,13 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
             InventoryView.Items;
 
         Refresh();
+        ResetScroll();
+    }
+
+    void ResetScroll()
+    {
+        var scroll=itemGrid.GetComponentInParent<ScrollRect>();
+        if(scroll){scroll.StopMovement();scroll.verticalNormalizedPosition=1;}
     }
 
     public void ShowQuestItems()
@@ -354,6 +362,7 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
             InventoryView.QuestItems;
 
         Refresh();
+        ResetScroll();
     }
 
     public void Refresh()
@@ -398,9 +407,13 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
 
             slotIndex++;
         }
+        int count=currentView==InventoryView.Items?Mathf.Max(slotCount,slotIndex):slotIndex;
+        for(int i=0;i<slots.Count;i++) slots[i].gameObject.SetActive(i<count);
+        VisibleCount=slotIndex;
         UpdateSelectionVisuals();
     }
 
+    internal int VisibleCount {get;private set;}
     public void MoveItem(
         int objectId,
         int targetSlotIndex)
@@ -480,16 +493,7 @@ public class InventoryUI : MonoBehaviour, IPointerClickHandler, IPointerDownHand
     private bool ShouldShowItem(
         ClientItemInstance item)
     {
-        if (item.IsEquipped)
-            return false;
-
-        if (currentView ==
-            InventoryView.Items)
-        {
-            return !item.IsQuestItem;
-        }
-
-        return item.IsQuestItem;
+        return item.IsQuestItem ? ShowingQuests : !ShowingQuests && !item.IsEquipped;
     }
 
     private void SyncItemOrder()

@@ -98,7 +98,7 @@ public class PurchaseDetailsWindow : MonoBehaviour
         {
             var requirements=new System.Collections.Generic.Dictionary<int,long>();
             foreach(var cost in current.Costs){requirements.TryGetValue(cost.ItemId,out long required);requirements[cost.ItemId]=required+(long)cost.Amount*Quantity;}
-            foreach(var cost in requirements){long owned=0;foreach(var item in ClientInventory.Items)if(item.ItemId==cost.Key&&!item.IsEquipped)owned+=item.Quantity;if(owned<cost.Value){available=false;break;}}
+            foreach(var cost in requirements){long owned=0;foreach(var item in ClientInventory.Items)if(item.ItemId==cost.Key&&!item.IsEquipped&&ItemPolicy.Allowed(item.ItemId,ItemRight.Multisell))owned+=item.Quantity;if(owned<cost.Value){available=false;break;}}
         }
         if(_buyButton)_buyButton.interactable=available;
     }

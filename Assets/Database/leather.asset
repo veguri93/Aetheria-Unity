@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5006
     itemName: Leather
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.leather
     description: Craft Item
     icon: {fileID: 21300000, guid: ae5f5428d4c576f4d9e0f93a92eb7f49, type: 3}
     prefab: {fileID: 0}

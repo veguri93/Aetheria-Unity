@@ -48,7 +48,7 @@ public class MultiSellWindow : MonoBehaviour
     public void Hide(){ClearSelection();gameObject.SetActive(false);}
     public void BuyEntry(int entryId, int quantity=1)
     {
-        if(!isActiveAndEnabled||SelectedOffer==null||SelectedOffer.EntryId!=entryId||_npcObjectId<=0||_multiSellId<=0)return;
+        if(!isActiveAndEnabled||!ItemPolicy.CanExchange(SelectedOffer)||SelectedOffer.EntryId!=entryId||_npcObjectId<=0||_multiSellId<=0)return;
         InventoryUI.InterruptTooltips();GameServerConnection.Instance?.SendMultiSellBuyRequest(_npcObjectId,_multiSellId,entryId,quantity);
     }
 }

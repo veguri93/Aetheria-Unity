@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5028
     itemName: Monster Heart
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.monster_heart
     description: Heart of Mighty Monster, Used to craft an item.
     icon: {fileID: 21300000, guid: 644a84da791b88b499a0376aedf8812c, type: 3}
     prefab: {fileID: 0}

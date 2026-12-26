@@ -135,8 +135,8 @@ internal sealed class WarehouseSession
     internal ClientItemInstance Source(int id)
     {
         if (!Active) return null;
-        if (Mode == Withdraw) return items.TryGetValue(id, out var entry) ? entry.Item : null;
-        return ClientInventory.TryGetItem(id, out var item) && !item.IsQuestItem && !item.IsEquipped ? item : null;
+        if (Mode == Withdraw) return items.TryGetValue(id, out var entry) && ItemPolicy.Allowed(entry.Item.ItemId,ItemRight.Warehouse) ? entry.Item : null;
+        return ClientInventory.TryGetItem(id, out var item) && ItemPolicy.Allowed(item.ItemId,ItemRight.Warehouse) && !item.IsEquipped ? item : null;
     }
 
     internal bool Submit(int objectId, int template, int quantity, double now)

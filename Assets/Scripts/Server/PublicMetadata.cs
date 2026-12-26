@@ -57,7 +57,7 @@ internal sealed class PublicMetadata
         "catalog-v"+schema+"-" + Hex(Hash(certificate)) + "-" + world + ".bin";
 
     // Called once on the selection workflow, before its first roster request.
-    internal static async Task<PublicMetadata> Fetch(Stream stream, string path, CancellationToken token, byte schema=1)
+    internal static async Task<PublicMetadata> Fetch(Stream stream, string path, CancellationToken token, byte schema=1, bool requirePolicies=true)
     {
         PublicMetadata cached = null;
         byte[] request = new byte[37];
@@ -71,7 +71,7 @@ internal sealed class PublicMetadata
             var bytes = reader.ReadBytes((int)file.Length);
             var digest = Hash(bytes);
             var prior = new PublicMetadata(bytes, digest);
-            Require(prior.Schema==schema);
+            Require(prior.Schema==schema && (!requirePolicies || prior.HasPolicies));
             cached=prior;
             digest.CopyTo(request, 5);
         }
@@ -128,6 +128,8 @@ internal sealed class PublicMetadata
         return snapshot;
     }
 
+    internal readonly Dictionary<int,ItemPolicy> Policies=new();
+    internal bool HasPolicies=>Policies.Count>0;
     internal readonly int Schema;
     internal readonly Dictionary<int,JsonElement> Entities=new();
     void ReadEntities()
@@ -277,6 +279,13 @@ internal sealed class PublicMetadata
         Require((Schema is 1 or 16) && root.GetProperty("potionGlobalCooldownMs").GetInt32() >= 0);
         Root = root.Clone();
         Items = Index(Root, "items");
+        foreach(var entry in Items)
+        {
+            var row=entry.Value;
+            if(row.TryGetProperty("itemCategory",out _) || row.TryGetProperty("permissions",out _) || row.TryGetProperty("isQuestItem",out _))
+                Policies.Add(entry.Key,new ItemPolicy(row));
+        }
+        Require(!HasPolicies || Policies.Count==Items.Count);
         Skills = Index(Root, "skills");
         Sets = Index(Root, "sets");
         var tiers = Root.GetProperty("tiers").EnumerateArray().ToDictionary(t=>t.GetProperty("tier").GetString(), t=>t.GetProperty("level").GetInt32());

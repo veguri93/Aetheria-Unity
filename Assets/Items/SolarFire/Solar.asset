@@ -14,12 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemVisualAsset
   definition:
     itemId: 3241
-    gripReference: 1004
     itemName: Solar Fire
     type: Staff
-    description:
+    itemCategory: Weapon
+    iconKey: icon.weapon_iron_sword
+    description: 
     icon: {fileID: 21300000, guid: b408f373af28dfd4390e040b068598ff, type: 3}
     prefab: {fileID: 919132149155446097, guid: 9da7d7d66d0b2b245a0e51414a2a6828, type: 3}
+    gripReference: 1004
     groundPosition: {x: 0, y: 2, z: 0}
     groundRotation: {x: 0, y: 0, z: 0}
     groundScale: {x: 0.6, y: 0.6, z: 0.6}

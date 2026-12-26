@@ -283,7 +283,7 @@ public class EquipmentSlotUI :
 
         inventorySlot.MarkDropHandled();
 
-        if (inventorySlot.Item == null)
+        if (inventorySlot.Item == null || !ItemPolicy.Allowed(inventorySlot.Item.ItemId,ItemRight.Equip))
             return;
 
         if (_slot == EquipmentSlot.None)

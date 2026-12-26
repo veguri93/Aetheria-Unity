@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5005
     itemName: Gold Bar
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.gold_bar
     description: Craft Item
     icon: {fileID: 21300000, guid: 8b051fe411765194f94f16955ffeecb0, type: 3}
     prefab: {fileID: 0}

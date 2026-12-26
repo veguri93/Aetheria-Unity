@@ -24,6 +24,7 @@ public class GameServerConnection : MonoBehaviour
     private void LateUpdate() => Combat?.Tick();
     private void OnGUI() => Combat?.Cues.Draw();
     private PublicMetadata legacyMetadata;
+    internal bool PolicyRequired {get;private set;}
     internal PublicMetadata ItemCatalog => Views != null ? Views.Metadata : legacyMetadata;
     private void ReleaseViews()
     {
@@ -37,6 +38,7 @@ public class GameServerConnection : MonoBehaviour
         var old = Views;
         Views = null;
         legacyMetadata = null;
+        PolicyRequired=false;
         old?.Clear();
     }
     private bool ready;
@@ -108,7 +110,7 @@ public class GameServerConnection : MonoBehaviour
         component.enabled = false;
     }
 
-    internal void InstallSecure(GameplayChannel admitted, List<ClientPacket> initial, CharacterSummary selected, PublicMetadata metadata = null)
+    internal void InstallSecure(GameplayChannel admitted, List<ClientPacket> initial, CharacterSummary selected, PublicMetadata metadata = null, bool metadataRequested=false)
     {
         if (!isActiveAndEnabled || channel != null || connecting != null || !admitted.Open)
             throw new InvalidOperationException("Gameplay connection is unavailable.");
@@ -119,6 +121,7 @@ public class GameServerConnection : MonoBehaviour
         secure = true;
         channel = admitted;
         Training = admitted.Capabilities.Training ? new TrainingSession() : null;
+        PolicyRequired=metadata?.HasPolicies==true || metadataRequested;
         legacyMetadata = admitted.Capabilities.Views ? null : metadata;
         try
         {
@@ -531,7 +534,8 @@ public class GameServerConnection : MonoBehaviour
                 return;
 
             // All inventory, shortcut and equipment drag paths converge here.
-            if (!ClientInventory.TryGetItem(objectId, out var current) || current.Quantity <= 0) return;
+            if (!ClientInventory.TryGetItem(objectId, out var current) || current.Quantity <= 0 || current.IsQuestItem ||
+                !(targetSlot==EquipmentSlot.None ? ItemPolicy.Actionable(current.ItemId) : ItemPolicy.Allowed(current.ItemId,ItemRight.Equip))) return;
             var inventory = FindAnyObjectByType<InventoryUI>(FindObjectsInactive.Include);
             if (!inventory || !inventory.ItemVisuals || !inventory.ItemVisuals.TryGet(current.ItemId, out _)) return;
 
@@ -576,6 +580,7 @@ public class GameServerConnection : MonoBehaviour
     public async void SendUnequipItemRequest(
     int objectId)
     {
+        if(!ClientInventory.TryGetItem(objectId,out var gear) || !ItemPolicy.Allowed(gear.ItemId,ItemRight.Equip)) return;
         try
         {
             if (!IsConnected)
@@ -605,6 +610,7 @@ public class GameServerConnection : MonoBehaviour
     int quantity,
     Vector3? position = null)
     {
+        if(!ClientInventory.TryGetItem(objectId,out var drop) || !InventoryUI.CanDrop(drop) || quantity<1 || quantity>drop.Quantity) return;
         try
         {
             if (!IsConnected)
@@ -649,6 +655,7 @@ public class GameServerConnection : MonoBehaviour
     public async void SendPickupItemRequest(
     int objectId)
     {
+        if(!GroundItemManager.Instance || !GroundItemManager.Instance.CanPickup(objectId)) return;
         try
         {
             if (!IsConnected)
@@ -763,6 +770,7 @@ public class GameServerConnection : MonoBehaviour
     ShortcutType shortcutType,
     int referenceId)
     {
+        if(shortcutType==ShortcutType.Item && !ItemPolicy.Actionable(referenceId)) return;
         try
         {
             if (!IsConnected)
@@ -802,6 +810,9 @@ public class GameServerConnection : MonoBehaviour
     int quantity)
     {
         var active = channel;
+        var shop=MultiSellWindow.Instance;
+        if(!shop || shop.NpcObjectId!=npcObjectId || shop.MultiSellId!=multiSellId ||
+            shop.SelectedOffer?.EntryId!=entryId || !ItemPolicy.CanExchange(shop.SelectedOffer)) return;
         if (!MerchantPurchaseState.Begin(out long requestId)) return;
         try
         {
@@ -1587,7 +1598,7 @@ public class GameServerConnection : MonoBehaviour
 
     internal async void SendWarehouse(ushort type, string payload)
     {
-        if (!IsConnected || (type != 118 && type != 119 && type != 121)) return;
+        if (!IsConnected || !WarehouseWindow.CanSend(type,payload) || (type != 118 && type != 119 && type != 121)) return;
         var active = channel;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         using var abort = timeout.Token.Register(active.Dispose);
@@ -1609,6 +1620,12 @@ public class GameServerConnection : MonoBehaviour
     public async void SendTradePacket(ushort type, string payload)
     {
         if (type != 92 && type != 93 && type != 95 && type != 96 && type != 98 && type != 100) return;
+        if(type==95)
+        {
+            var fields=payload.Split('|');
+            if(fields.Length!=3 || !int.TryParse(fields[1],out int id) || !ClientInventory.TryGetItem(id,out var item) ||
+                item.IsEquipped || !ItemPolicy.Allowed(item.ItemId,ItemRight.Trade)) return;
+        }
         await SendTradeFramesAsync(BuildPacket(type, payload));
     }
 

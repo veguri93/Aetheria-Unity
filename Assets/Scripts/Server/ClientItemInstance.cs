@@ -1,4 +1,4 @@
-﻿
+
 public class ClientItemInstance
 {
     public int ObjectId { get; }
@@ -8,7 +8,8 @@ public class ClientItemInstance
 
     public string EquippedSlot { get; private set; }
 
-    public bool IsQuestItem { get; }
+    internal bool SnapshotQuest { get; }
+    public bool IsQuestItem => SnapshotQuest || ItemPolicy.Lookup(ItemId)?.Quest==true;
     public bool HasDropRules { get; }
     public bool Stackable { get; }
     public bool Droppable { get; }
@@ -43,7 +44,7 @@ public class ClientItemInstance
         ItemId = itemId;
         Quantity = quantity;
         EquippedSlot = equippedSlot;
-        IsQuestItem = isQuestItem;
+        SnapshotQuest = isQuestItem;
         HasDropRules = stackable.HasValue && droppable.HasValue;
         Stackable = stackable ?? false;
         Droppable = droppable ?? false;

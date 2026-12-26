@@ -129,6 +129,7 @@ public class ItemTooltipUI : MonoBehaviour
         }
 
         if (potionItem) itemTypeText.text = "Potion";
+        else if(!string.IsNullOrEmpty(definition.CategoryLabel)) itemTypeText.text=definition.CategoryLabel;
         descriptionText.text = potionItem
             ? potion?.Description ?? "Potion details unavailable."
             : definition.Description;
@@ -140,12 +141,17 @@ public class ItemTooltipUI : MonoBehaviour
             itemNameText.richText = false;
             itemNameText.text = row.Text("name");
             itemTierText.text = row.Text("tier") == "None" ? "" : row.Text("tier");
-            itemTypeText.text = row.Text("category");
+            itemTypeText.text = row.Text("itemCategory") ?? row.Text("category");
             statsText.gameObject.SetActive(false);
             var level = GameServerConnection.Instance.Views?.Owner?.Level ?? PlayerProgressUI.Instance?.Level;
             descriptionText.text = EquipmentDetails.Describe(data,row,level);
         }
-        if (item != null && definition.Icon == RegistryDisplay.Neutral)
+        if(item?.IsQuestItem==true)
+        {
+            itemTypeText.text="Quest Item";
+            descriptionText.text+="\nQuest use only   ×"+item.Quantity;
+        }
+        else if (item != null && definition.Icon == RegistryDisplay.Neutral)
             descriptionText.text += "\nItem #" + item.ItemId + "   x" + item.Quantity +
                 (item.IsEquipped ? "\n" + item.EquippedSlot : string.Empty);
 

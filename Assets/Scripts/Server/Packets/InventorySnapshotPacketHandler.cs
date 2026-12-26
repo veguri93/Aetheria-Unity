@@ -11,7 +11,7 @@ public static class InventorySnapshotPacketHandler
         string data =
             Encoding.UTF8.GetString(packet.Data);
 
-        ClientInventory.Clear();
+        var snapshot=new System.Collections.Generic.Dictionary<int,ClientItemInstance>();
 
         if (!string.IsNullOrWhiteSpace(data))
         {
@@ -25,8 +25,7 @@ public static class InventorySnapshotPacketHandler
             {
                 string[] parts = entry.Split(',');
 
-                if (parts.Length < 4)
-                    continue;
+                if (parts.Length < 4 || parts.Length>13) throw new System.IO.InvalidDataException("Invalid inventory row.");
 
                 if (!int.TryParse(
                         parts[0], out int objectId) ||
@@ -35,18 +34,19 @@ public static class InventorySnapshotPacketHandler
                     !int.TryParse(
                         parts[2], out int quantity))
                 {
-                    continue;
+                    throw new System.IO.InvalidDataException("Invalid inventory identity.");
                 }
 
-                string equippedSlot = parts[3];
+                if(objectId<=0 || itemId<=0 || quantity<0 || snapshot.ContainsKey(objectId))
+                    throw new System.IO.InvalidDataException("Invalid inventory instance.");
+                if(quantity==0) continue;
+                string equippedSlot = parts[3].Length==0?"None":parts[3];
 
                 bool isQuestItem = false;
 
                 if (parts.Length >= 5)
                 {
-                    bool.TryParse(
-                        parts[4],
-                        out isQuestItem);
+                    if(!bool.TryParse(parts[4],out isQuestItem)) throw new System.IO.InvalidDataException("Invalid quest marker.");
                 }
 
                 string tier =
@@ -74,10 +74,11 @@ public static class InventorySnapshotPacketHandler
                     ReadFlag(parts, 11),
                     ReadFlag(parts, 12));
 
-                ClientInventory.Add(item);
+                snapshot.Add(objectId,item);
             }
         }
 
+        ClientInventory.Replace(snapshot);
         InventoryUI inventoryUI =
             Object.FindAnyObjectByType<InventoryUI>();
 

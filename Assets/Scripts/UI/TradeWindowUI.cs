@@ -315,7 +315,7 @@ public sealed class TradeWindowUI : MonoBehaviour
     private void AddSelected()
     {
         int id = inventory.SelectedObjectId ?? selectedId;
-        if (!ClientInventory.TryGetItem(id, out var item) || item.IsEquipped || item.IsQuestItem ||
+        if (!ClientInventory.TryGetItem(id, out var item) || item.IsEquipped || !ItemPolicy.Allowed(item.ItemId,ItemRight.Trade) ||
             !int.TryParse(quantity.text, out int count) || count < 1 || count > item.Quantity)
         { status.text = "Select an unequipped item and enter a quantity you own."; return; }
         Send(95, tradeId + "|" + id + "|" + count);
@@ -324,7 +324,7 @@ public sealed class TradeWindowUI : MonoBehaviour
     private void RebuildPicker()
     {
         Clear(picker); int row = 0;
-        foreach (var item in ClientInventory.Items.Where(i => !i.IsEquipped && !i.IsQuestItem && i.Quantity > 0).OrderBy(i => i.ObjectId))
+        foreach (var item in ClientInventory.Items.Where(i => !i.IsEquipped && ItemPolicy.Allowed(i.ItemId,ItemRight.Trade) && i.Quantity > 0).OrderBy(i => i.ObjectId))
         {
             int id = item.ObjectId;
             ItemRow(picker, row++, item.ItemId, item.Quantity, 0, 714,

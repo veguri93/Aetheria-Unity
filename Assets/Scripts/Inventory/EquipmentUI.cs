@@ -53,7 +53,7 @@ public class EquipmentUI : MonoBehaviour
 
         foreach (ClientItemInstance item in ClientInventory.Items)
         {
-            if (!item.IsEquipped)
+            if (item.IsQuestItem || !item.IsEquipped)
                 continue;
 
             if (!System.Enum.TryParse(

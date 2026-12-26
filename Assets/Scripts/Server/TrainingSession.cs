@@ -222,7 +222,7 @@ internal sealed class TrainingSession
     }
     internal bool Begin(int npc,string token,Offer offer)
     {
-        if(this!=Current || Pending || token==pendingToken || offer.Reason!="ready") return false;
+        if(this!=Current || Pending || token==pendingToken || offer.Reason!="ready" || offer.Book>0 && ItemPolicy.Protected(offer.Book)) return false;
         pendingNpc=npc;pendingToken=token;pendingId=offer.Id;
         until=Time.realtimeSinceStartupAsDouble+10;
         return true;

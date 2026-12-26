@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5012
     itemName: Pink Jewel
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.pink_jewel
     description: Craft Item
     icon: {fileID: 21300000, guid: ba146136d43c6444da7d3a26b5703eb0, type: 3}
     prefab: {fileID: 0}

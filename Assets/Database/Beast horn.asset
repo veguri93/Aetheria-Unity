@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5024
     itemName: Beast Horn
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.beast_horn
     description: Craft Item.
     icon: {fileID: 21300000, guid: 96316bc6f26a05c43a51181035423b2c, type: 3}
     prefab: {fileID: 0}

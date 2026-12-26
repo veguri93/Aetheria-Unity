@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5031
     itemName: Bloodbloom
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.bloodbloom
     description: Craft Item.
     icon: {fileID: 21300000, guid: 394f1ff32f56d6743a526e4164ec96ea, type: 3}
     prefab: {fileID: 0}

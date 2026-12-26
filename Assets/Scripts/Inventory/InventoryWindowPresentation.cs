@@ -14,7 +14,7 @@ public sealed class InventoryWindowPresentation : MonoBehaviour
     [SerializeField] private Color activeText=new Color(.86f,.72f,.46f,1);
     [SerializeField] private Color inactiveText=new Color(.59f,.61f,.64f,1);
     private bool questActive;
-    private void Awake(){itemsTab.onClick.AddListener(Items);questTab.onClick.AddListener(Quests);Paint();}
+    private void Awake(){if(itemsLabel)itemsLabel.text="Inventory";if(questLabel)questLabel.text="Quest Items";itemsTab.onClick.AddListener(Items);questTab.onClick.AddListener(Quests);Paint();}
     private void OnEnable()=>Paint();
     private void Items(){questActive=false;Paint();}
     private void Quests(){questActive=true;Paint();}

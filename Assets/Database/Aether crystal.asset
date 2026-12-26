@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5017
     itemName: Aether Crystal
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.aether_crystal
     description: Craft Item
     icon: {fileID: 21300000, guid: ba10bc1342b82f24ab0473cb4b3b4241, type: 3}
     prefab: {fileID: 0}

@@ -15,7 +15,9 @@ MonoBehaviour:
   definition:
     itemId: 5026
     itemName: Venom Sac
-    type: Currency
+    type: CraftingMaterial
+    itemCategory: CraftingMaterial
+    iconKey: icon.venom_sac
     description: Craft Item.
     icon: {fileID: 21300000, guid: 6cfcf0fbbcf6c36498ba60733118a335, type: 3}
     prefab: {fileID: 0}

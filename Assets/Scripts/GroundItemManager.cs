@@ -16,13 +16,16 @@ public class GroundItemManager : MonoBehaviour
         Instance = this;
     }
 
+    internal bool CanPickup(int id)=>groundItems.TryGetValue(id,out var drop) && drop &&
+        ItemPolicy.Allowed(drop.ItemId,ItemRight.Drop);
+
     public void Spawn(
         int objectId,
         int itemId,
         int quantity,
         Vector3 position)
     {
-        if (groundItems.ContainsKey(objectId))
+        if (ItemPolicy.Protected(itemId) || groundItems.ContainsKey(objectId))
             return;
 
         WorldItemDrop drop =

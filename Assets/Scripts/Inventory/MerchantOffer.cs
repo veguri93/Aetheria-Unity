@@ -54,7 +54,7 @@ public sealed class MerchantOffer
                 offer.Products.Add(new PurchaseCostData(database&&database.TryGet(extraId,out var ev)?ev.Icon:RegistryDisplay.Neutral,extraCount,extraId,name));
                 offer.AdditionalProducts+="\n"+name+" ×"+extraCount;
             }
-            if(valid&&offer.Costs.Count>0)offers.Add(offer);
+            if(valid&&offer.Costs.Count>0 && ItemPolicy.CanExchange(offer))offers.Add(offer);
         }
         return offers;
     }

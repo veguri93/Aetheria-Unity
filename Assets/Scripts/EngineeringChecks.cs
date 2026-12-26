@@ -43,7 +43,7 @@ static class EngineeringChecks
         throw new Exception("Accepted "+label);
     }
     static ClientPacket P(ushort type,string text)=>new ClientPacket(type,Encoding.UTF8.GetBytes(text));
-    static Duplex Transfer(string json,byte status=0)
+    internal static Duplex Transfer(string json,byte status=0)
     {
         byte[] data=Encoding.UTF8.GetBytes(json);
         using var sha=System.Security.Cryptography.SHA256.Create();
@@ -73,7 +73,7 @@ static class EngineeringChecks
         string doc=raw.Replace("\"schema\":1","\"schema\":16,\"entities\":["+entity+"]");
         var file=Folder+"fixture.bin";
         File.WriteAllText(file,raw);
-        PublicMetadata Load(Duplex stream)=>PublicMetadata.Fetch(stream,file,default,16).GetAwaiter().GetResult();
+        PublicMetadata Load(Duplex stream)=>PublicMetadata.Fetch(stream,file,default,16,requirePolicies:false).GetAwaiter().GetResult();
         var io=Transfer(doc);
         var meta=Load(io);
         Check(meta.Schema==16 && meta.Entities.Count==1 && io.sent.ToArray()[4]==16 && io.sent.ToArray().Skip(5).All(b=>b==0),"cold v16 after v1 cache");
