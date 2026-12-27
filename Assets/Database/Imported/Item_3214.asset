@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_feet
-    description: 
+    description: Fortified boots for marching in heavy armor.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

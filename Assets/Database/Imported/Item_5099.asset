@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.ancient_dragon_heart
-    description: 
+    description: The heart of an ancient dragon, rich in magical energy.
     icon: {fileID: 21300000, guid: b22a20446f88d2348bb11c7df2655250, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

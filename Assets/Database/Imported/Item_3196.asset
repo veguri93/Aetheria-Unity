@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: A robe of flowing cloth for a practiced caster.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

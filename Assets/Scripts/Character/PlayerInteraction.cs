@@ -360,6 +360,11 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
+        if (!GroundItemManager.Instance || !GroundItemManager.Instance.Contains(worldItem))
+        {
+            pendingPickup = null;
+            return;
+        }
         int objectId =
             worldItem.ObjectId;
 

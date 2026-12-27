@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_legs
-    description: 
+    description: Aetherion trousers cut to move beneath a robe.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

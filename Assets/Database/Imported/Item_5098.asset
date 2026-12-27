@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.dragon_scale
-    description: 
+    description: A sturdy dragon scale used in protective craftsmanship.
     icon: {fileID: 21300000, guid: d8eaa11c451627e4cb016cf25ff8dced, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

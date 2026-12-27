@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.void_crystal
-    description: 
+    description: A crystal containing concentrated void energy.
     icon: {fileID: 21300000, guid: 80c80af4164ae9241a0726b5b2762dd8, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

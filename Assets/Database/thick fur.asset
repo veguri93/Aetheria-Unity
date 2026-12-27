@@ -18,8 +18,8 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.thick_fur
-    description: Craft Item.
-    icon: {fileID: 21300000, guid: 587f788405785e747a0aeb775886dc75, type: 3}
+    description: Dense animal fur suitable for crafting protective clothing and equipment.
+    icon: {fileID: 21300000, guid: a22994af0feb1bb4999397b430df1e31, type: 3}
     prefab: {fileID: 0}
     gripReference: 0
     groundPosition: {x: 0, y: 0, z: 0}

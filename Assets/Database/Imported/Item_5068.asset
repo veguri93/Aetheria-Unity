@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.wool
-    description: 
+    description: Springy fleece used for spinning warm yarn.
     icon: {fileID: 21300000, guid: e5dda273a9bfb5b4287397d7b52c3ae5, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

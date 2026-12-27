@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.spider_silk
-    description: Craft Item.
+    description: Fine, strong strands of silk suited to delicate weaving.
     icon: {fileID: 21300000, guid: edcc982bbe920f44385f7ed872397f6e, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

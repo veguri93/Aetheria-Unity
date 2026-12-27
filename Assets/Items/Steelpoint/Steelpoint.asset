@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Dagger
     itemCategory: Weapon
     iconKey: icon.weapon_iron_sword
-    description: Short sword to fight against evil
+    description: A narrow dagger suited to precise thrusts at close quarters.
     icon: {fileID: 21300000, guid: c1c7892eb220fba4e82e6e88eeda1829, type: 3}
     prefab: {fileID: 919132149155446097, guid: 8855f9c6c72ce1e4c8f3fefbfd466104, type: 3}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.metal_plate
-    description: 
+    description: A flat sheet of metal ready to be shaped into protective pieces.
     icon: {fileID: 21300000, guid: 0593a92c70729d64eaec191e14b976ea, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.venom_sac
-    description: Craft Item.
+    description: A small gland containing venom, handled with care by alchemists.
     icon: {fileID: 21300000, guid: 6cfcf0fbbcf6c36498ba60733118a335, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

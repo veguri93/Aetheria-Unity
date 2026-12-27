@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.spring_water
-    description: 
+    description: Clear water used as a base for alchemical mixtures.
     icon: {fileID: 21300000, guid: c8c37c6f713e8e642861c544f9784f9e, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

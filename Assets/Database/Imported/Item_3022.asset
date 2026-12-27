@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Hand protection suited to drawing a bow or wielding a blade.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

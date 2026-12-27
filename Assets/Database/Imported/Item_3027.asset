@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Flexible gloves for handling gear on the road.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

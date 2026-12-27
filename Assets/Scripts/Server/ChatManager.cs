@@ -203,7 +203,7 @@ public class ChatManager : MonoBehaviour
                 _combatMessagePrefab,
                 _combatContent);
 
-        if (systemMessageId == 61 && type == GameMessageType.System) newMessage.richText = false;
+        if (systemMessageId is 9 or 10 or 47 or 61 && type == GameMessageType.System) newMessage.richText = false;
         newMessage.text = message;
 
         switch (type)

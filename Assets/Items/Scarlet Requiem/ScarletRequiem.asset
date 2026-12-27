@@ -18,7 +18,8 @@ MonoBehaviour:
     type: Dagger
     itemCategory: Weapon
     iconKey: icon.weapon_iron_sword
-    description: 
+    description: A dagger for close fighting where there is little room to swing
+      a sword.
     icon: {fileID: 21300000, guid: 5da55db2f3bf1c94a9e970e722910d4d, type: 3}
     prefab: {fileID: 919132149155446097, guid: d76e9b1f191730b448246ca53f13380f, type: 3}
     gripReference: 1002

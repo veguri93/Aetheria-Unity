@@ -18,7 +18,8 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.world_tree_essence
-    description: Craft Item
+    description: A rare concentration of natural magical energy associated with the
+      World Tree.
     icon: {fileID: 21300000, guid: 75920444cbe455843bc1fc3525ac6174, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

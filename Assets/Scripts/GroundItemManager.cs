@@ -16,7 +16,18 @@ public class GroundItemManager : MonoBehaviour
         Instance = this;
     }
 
-    internal bool CanPickup(int id)=>groundItems.TryGetValue(id,out var drop) && drop &&
+    internal WorldItemDrop Find(int id) => groundItems.TryGetValue(id,out var drop) ? drop : null;
+    internal bool Contains(WorldItemDrop drop) => drop && drop.isActiveAndEnabled && Find(drop.ObjectId)==drop;
+
+    internal void ClearSession()
+    {
+        WorldPointer.Reset();
+        foreach (var drop in groundItems.Values)
+            if (drop) Destroy(drop.gameObject);
+        groundItems.Clear();
+    }
+
+    internal bool CanPickup(int id)=>groundItems.TryGetValue(id,out var drop) && drop && drop.isActiveAndEnabled &&
         ItemPolicy.Allowed(drop.ItemId,ItemRight.Drop);
 
     public void Spawn(
@@ -25,7 +36,7 @@ public class GroundItemManager : MonoBehaviour
         int quantity,
         Vector3 position)
     {
-        if (ItemPolicy.Protected(itemId) || groundItems.ContainsKey(objectId))
+        if (objectId<=0 || itemId<=0 || quantity<=0 || ItemPolicy.Protected(itemId) || Find(objectId))
             return;
 
         WorldItemDrop drop =
@@ -39,9 +50,7 @@ public class GroundItemManager : MonoBehaviour
             itemId,
             quantity);
 
-        groundItems.Add(
-            objectId,
-            drop);
+        groundItems[objectId] = drop;
 
     }
 
@@ -61,8 +70,8 @@ public class GroundItemManager : MonoBehaviour
         groundItems.Remove(
             objectId);
 
-        Destroy(
-            drop.gameObject);
+        if (WorldPointer.Hovered == drop) WorldPointer.Reset();
+        if (drop) Destroy(drop.gameObject);
 
     }
 }

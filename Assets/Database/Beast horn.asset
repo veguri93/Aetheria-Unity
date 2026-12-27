@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.beast_horn
-    description: Craft Item.
+    description: A hard length of horn that can be shaped and polished.
     icon: {fileID: 21300000, guid: 96316bc6f26a05c43a51181035423b2c, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

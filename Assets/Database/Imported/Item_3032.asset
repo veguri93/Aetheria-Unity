@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Sturdy gauntlets shielding the hands in a melee.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.eternal_flame
-    description: 
+    description: An enduring flame preserved for magical craftsmanship.
     icon: {fileID: 21300000, guid: b648b96a748394b4498b05c239a1b512, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

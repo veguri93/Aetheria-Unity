@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_helmet
-    description: 
+    description: A light fighter's hood that leaves the face clear.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

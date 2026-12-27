@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.blue_jewel
-    description: Craft Item
+    description: A deep blue gem for decorative inlays.
     icon: {fileID: 21300000, guid: 15f413b699676af468a1aad56502f33f, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

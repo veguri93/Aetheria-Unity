@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.copper_ore
-    description: 
+    description: Copper-bearing ore ready for the smelter.
     icon: {fileID: 21300000, guid: 37f1514ffd70d804f90ce81e5384d5bb, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

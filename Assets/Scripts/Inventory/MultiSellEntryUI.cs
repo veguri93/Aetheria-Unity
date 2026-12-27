@@ -16,6 +16,7 @@ public class MultiSellEntryUI : MonoBehaviour,IPointerEnterHandler,IPointerExitH
     private void Awake(){button=GetComponent<Button>();button.onClick.AddListener(Click);}
     public void Bind(MerchantOffer offer,MultiSellWindow window)
     {
+        WarehouseItemHover.Attach(gameObject,offer?.ItemId ?? 0);
         Offer=offer;owner=window;if(!button)button=GetComponent<Button>();button.interactable=offer!=null;
         itemIcon.sprite=offer?.Icon;itemIcon.enabled=offer?.Icon!=null;itemIcon.preserveAspect=true;
         if(quantityText)quantityText.text=offer!=null&&offer.Count>1?offer.Count.ToString():string.Empty;

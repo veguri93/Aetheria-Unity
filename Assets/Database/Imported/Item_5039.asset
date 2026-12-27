@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.steel_bar
-    description: 
+    description: Refined steel ready to be worked at the anvil.
     icon: {fileID: 21300000, guid: 1803fe853b8674d4bb7ffbbc0c65ae6f, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

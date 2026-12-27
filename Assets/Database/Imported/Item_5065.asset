@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.ancient_timber
-    description: 
+    description: Aged wood with a distinct grain, suited to careful carving.
     icon: {fileID: 21300000, guid: 9a255b3d2d918d94daa8771a559e272d, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

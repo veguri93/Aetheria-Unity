@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.moonstone
-    description: 
+    description: A gemstone with a soft, shifting sheen when polished.
     icon: {fileID: 21300000, guid: 3ed93bb20d8bd6e4f8d818647037b40a, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

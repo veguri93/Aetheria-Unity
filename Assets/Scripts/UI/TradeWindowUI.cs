@@ -367,6 +367,7 @@ public sealed class TradeWindowUI : MonoBehaviour
         var button = Button(parent, "", 0, row * 36, width, action);
         var icon = Box("Icon", (RectTransform)button.transform, 3, 2, 28, 28, Color.white).GetComponent<Image>();
         icon.sprite = visuals.DisplayItem(template).Icon;
+        WarehouseItemHover.Attach(button.gameObject,template);
         icon.preserveAspect = true; icon.raycastTarget = false;
         var label = Label((RectTransform)button.transform, ItemName(template) + (enchant > 0 ? " +" + enchant : "") + "  ×" + count, 38, 0, width - 42, 32, 14);
         label.overflowMode = TextOverflowModes.Ellipsis;

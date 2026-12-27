@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.storm_essence
-    description: 
+    description: The energy of a storm gathered into a crafting ingredient.
     icon: {fileID: 21300000, guid: ea7294a3e83830e498e28ba78cfaf8a3, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

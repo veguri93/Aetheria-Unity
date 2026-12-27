@@ -48,7 +48,8 @@ public class ItemVisualDefinition
     public string ItemName => EquipmentDetails.Item(itemId).Text("name") ??
         (string.IsNullOrWhiteSpace(itemName) ? "Item #" + itemId : itemName);
     public string Type => EquipmentDetails.Item(itemId).Text("category") ?? type;
-    public string Description => EquipmentDetails.Item(itemId).Text("description") ?? description;
+    public string Description => EquipmentDetails.Item(itemId).Text("description") is string text &&
+        !string.IsNullOrWhiteSpace(text) ? text : description;
     internal Sprite AuthoredIcon => icon;
     public Sprite Icon => icon ? icon : EquipmentDetails.Catalog?.Icon(itemId) ?? RegistryDisplay.Neutral;
     internal static ItemVisualDefinition Unresolved(int id) => new ItemVisualDefinition

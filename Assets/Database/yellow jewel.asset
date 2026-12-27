@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.yellow_jewel
-    description: Craft Item
+    description: A bright yellow jewel suited to ornamental settings.
     icon: {fileID: 21300000, guid: aef816f8b2a23714095810ce29999a7d, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

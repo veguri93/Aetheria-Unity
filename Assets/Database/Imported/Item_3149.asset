@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_feet
-    description: 
+    description: Light footwear for measured steps in combat.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

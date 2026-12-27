@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: A light vest that leaves the arms free.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

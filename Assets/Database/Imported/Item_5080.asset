@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.chainmail_mesh
-    description: 
+    description: Interlocking metal rings that form a flexible protective layer.
     icon: {fileID: 21300000, guid: 4e27fe80065d9b44fb6291e52dfafda2, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

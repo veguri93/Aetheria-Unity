@@ -18,7 +18,7 @@ MonoBehaviour:
     type: EmpowermentScroll
     itemCategory: EmpowermentScroll
     iconKey: icon.weapon_empowerment_t5
-    description: 
+    description: An ancient scroll intended to empower Tier 5 weapons.
     icon: {fileID: 21300000, guid: d9b81e43adf7ab542abe2510cbc18d05, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Gauntlets that leave room to flex the hands.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

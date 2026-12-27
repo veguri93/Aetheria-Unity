@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.obsidian
-    description: 
+    description: Dark volcanic glass that breaks into keen edges.
     icon: {fileID: 21300000, guid: 7f305bc5209ca6441b1bbd27db5e774d, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

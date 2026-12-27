@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.violet_jewel
-    description: Craft Item
+    description: A violet jewel for adding rich color to intricate designs.
     icon: {fileID: 21300000, guid: dda0f0879b34fbc4388a15fd31c28129, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

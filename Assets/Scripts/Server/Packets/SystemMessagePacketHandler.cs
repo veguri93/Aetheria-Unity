@@ -51,6 +51,19 @@ public static class SystemMessagePacketHandler
                     parts[i]);
         }
 
+        // Only the committed recipient gets 9. Party observers get 47, failure is 10.
+        if (messageId == 9)
+        {
+            if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[1])) return;
+            string name = parts[1];
+            int split = name.IndexOf(' ');
+            if (split>0 && split+1<name.Length &&
+                int.TryParse(name.Substring(0,split),System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture,out var count) && count>1)
+                name = ItemTooltipUI.StackLabel(name.Substring(split+1),count);
+            text = "You picked up "+name+".";
+        }
+
         if (messageId == 61 && GameServerConnection.Potions is PotionSession potions)
             text = potions.FormatMessage(text);
 

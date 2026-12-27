@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.mithril_ore
-    description: 
+    description: A mineral deposit from which mithril can be extracted.
     icon: {fileID: 21300000, guid: f28bb9c8e25f60e42895c55393921804, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

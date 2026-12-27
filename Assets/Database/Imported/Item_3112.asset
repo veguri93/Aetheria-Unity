@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Fine hand coverings worn with Moonveil robes.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

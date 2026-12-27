@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Protective gloves for handling weapons in the field.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

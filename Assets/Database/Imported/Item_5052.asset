@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.light_essence
-    description: 
+    description: A radiant essence used in the magical arts.
     icon: {fileID: 21300000, guid: f4d60c9c1e4c5df43bfbdf8419b3db03, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

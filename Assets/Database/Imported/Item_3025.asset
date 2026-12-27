@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_helmet
-    description: 
+    description: A traveler's hood from the Wayfarer set.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

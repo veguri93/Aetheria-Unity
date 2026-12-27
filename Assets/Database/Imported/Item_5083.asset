@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.reinforced_plate
-    description: 
+    description: A metal plate strengthened for use in protective gear.
     icon: {fileID: 21300000, guid: 50c2c66c8c6d72547b3b2f049354e1ae, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

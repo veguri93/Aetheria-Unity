@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.soul_fragment
-    description: 
+    description: A sliver of a soul used in magical crafting.
     icon: {fileID: 21300000, guid: da17ec6b81d935844be40c24d9a6389d, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

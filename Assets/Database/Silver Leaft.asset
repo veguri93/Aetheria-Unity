@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.silverleaf
-    description: Leaf of Ancient Silver Tree, valuable for Crafting.
+    description: A silvery leaf gathered for herbal preparations.
     icon: {fileID: 21300000, guid: 55187c0bdbc4ae542b4735ed5627fcf1, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

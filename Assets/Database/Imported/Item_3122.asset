@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Warcrest gauntlets for guarding a fighter's grip.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

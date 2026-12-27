@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.green_jewel
-    description: Craft Item
+    description: A green jewel for setting into crafted ornaments.
     icon: {fileID: 21300000, guid: e3f693fb82371ee448befd00b7c76d4d, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

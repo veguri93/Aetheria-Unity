@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Bow
     itemCategory: Weapon
     iconKey: icon.weapon_iron_sword
-    description: Bow Made by elves to fight against dark.
+    description: A simple wooden bow for striking from a distance.
     icon: {fileID: 21300000, guid: 662603f06f51b2648854c79538c56c72, type: 3}
     prefab: {fileID: 919132149155446097, guid: 178ab857c36cd6c4a94cd82bd9774c62, type: 3}
     gripReference: 0

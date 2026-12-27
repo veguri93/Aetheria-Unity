@@ -28,6 +28,8 @@ public class GameServerConnection : MonoBehaviour
     internal PublicMetadata ItemCatalog => Views != null ? Views.Metadata : legacyMetadata;
     private void ReleaseViews()
     {
+        if (GroundItemManager.Instance) GroundItemManager.Instance.ClearSession();
+        else WorldPointer.Reset();
         if (Training!=null && NpcHtmlWindow.Instance) NpcHtmlWindow.Instance.Hide();
         if (Combat!=null && RespawnWindow.Instance) RespawnWindow.Instance.ResetCombatOffers();
         Units?.Clear();

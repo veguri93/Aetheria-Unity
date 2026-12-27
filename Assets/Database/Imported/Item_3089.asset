@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_feet
-    description: 
+    description: Flexible footwear for changing direction in a fight.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

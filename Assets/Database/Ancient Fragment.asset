@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.ancient_fragment
-    description: Craft Item
+    description: A piece of an ancient object, preserved for its material value.
     icon: {fileID: 21300000, guid: 3e9acdb553c5cfa4480d8ab09f85d9ba, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

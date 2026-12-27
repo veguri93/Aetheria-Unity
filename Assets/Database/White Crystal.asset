@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.white_crystal
-    description: Craft Item
+    description: A pale crystal suitable for cutting and polishing.
     icon: {fileID: 21300000, guid: c4a88af1620bbe84bbd136c4d9e4d596, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

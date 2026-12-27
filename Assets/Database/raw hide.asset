@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.raw_hide
-    description: Craft Item.
+    description: Untreated animal skin ready for tanning.
     icon: {fileID: 21300000, guid: 1ca099d0526a358418bb644847acba55, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

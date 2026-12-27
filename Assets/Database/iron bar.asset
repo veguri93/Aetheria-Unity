@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.iron_bar
-    description: Craft Item
+    description: A bar of refined iron ready for the forge.
     icon: {fileID: 21300000, guid: 75da3836102c8c34c88b139586004f12, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

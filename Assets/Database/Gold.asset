@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Currency
     itemCategory: Currency
     iconKey: icon.gold
-    description: World of Aetheria Currency, used to shop for goods.
+    description: Gold currency used throughout the world of Aetheia.
     icon: {fileID: 21300000, guid: 587f788405785e747a0aeb775886dc75, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.silver_ore
-    description: Craft Item
+    description: Silver-bearing rock suitable for smelting.
     icon: {fileID: 21300000, guid: 29003bbefb06c614d8466508c36430fb, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

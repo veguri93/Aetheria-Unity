@@ -50,7 +50,7 @@ public class PurchaseDetailsWindow : MonoBehaviour
             _itemName.text=current.Name+(valid?" ×"+((long)current.Count*Quantity).ToString("N0"):"");
             string extra="";
             if(valid)for(int i=1;i<current.Products.Count;i++)extra+="\n"+current.Products[i].Name+" ×"+((long)current.Products[i].Amount*Quantity).ToString("N0");
-            _descriptionText.text=(string.IsNullOrWhiteSpace(current.Description)?"No description available.":current.Description)+(extra.Length==0?"":"\n\nALSO INCLUDED"+extra);
+            _descriptionText.text=(string.IsNullOrWhiteSpace(current.Description)?string.Empty:current.Description)+(extra.Length==0?"":"\n\nALSO INCLUDED"+extra);
         }
         RefreshAvailability();
     }
@@ -106,6 +106,7 @@ public class PurchaseDetailsWindow : MonoBehaviour
     public void Clear()
     {
         CreateQuantityInput();
+        WarehouseItemHover.Attach(_itemIcon.gameObject,0);
         current=null;_entryId=0;quantityInput.SetTextWithoutNotify("1");Quantity=1;ClearCosts();rows.Clear();_buyButton.interactable=false;_itemIcon.enabled=false;if(_iconFallback)_iconFallback.SetActive(false);
         _itemName.text="Inspect an item";_itemType.text="MERCHANT'S COLLECTION";_descriptionText.text="Select an item from the collection to view its attributes, description and purchase requirements.";_weaponStats.SetActive(false);
         if(_infoScroll)_infoScroll.verticalNormalizedPosition=1;
@@ -117,9 +118,13 @@ public class PurchaseDetailsWindow : MonoBehaviour
         CreateQuantityInput();
         if(current!=offer)quantityInput.SetTextWithoutNotify("1");
         current=offer;_entryId=offer.EntryId;_itemIcon.sprite=offer.Icon;_itemIcon.enabled=offer.Icon;_itemIcon.preserveAspect=true;if(_iconFallback)_iconFallback.SetActive(!offer.Icon);
-        _itemName.text=offer.Name;_itemType.text=offer.Metadata.type+(string.IsNullOrEmpty(offer.Metadata.tier)||offer.Metadata.tier=="None"?"":"  ·  "+offer.Metadata.tier);
+        WarehouseItemHover.Attach(_itemIcon.gameObject,offer.ItemId);
+        _itemIcon.raycastTarget=true;
+        var visual=WarehouseItemHover.Visual(offer.ItemId);
+        _descriptionText.richText=false;
+        _itemName.text=offer.Name;_itemType.text=ItemLabels.Category(visual.CategoryLabel ?? offer.Metadata.type)+(string.IsNullOrEmpty(offer.Metadata.tier)||offer.Metadata.tier=="None"?"":"  ·  "+offer.Metadata.tier);
         _weaponStats.SetActive(offer.Metadata.weapon);_pAtk.text=Stat(offer.Metadata.pAtk);_mAtk.text=Stat(offer.Metadata.mAtk);_atkSpd.text=Stat(offer.Metadata.atkSpd);_castSpd.text=Stat(offer.Metadata.castSpd);
-        _descriptionText.text=(string.IsNullOrWhiteSpace(offer.Description)?"No description available.":offer.Description)+(string.IsNullOrEmpty(offer.AdditionalProducts)?"":"\n\nALSO INCLUDED"+offer.AdditionalProducts);
+        _descriptionText.text=(string.IsNullOrWhiteSpace(offer.Description)?string.Empty:offer.Description)+(string.IsNullOrEmpty(offer.AdditionalProducts)?"":"\n\nALSO INCLUDED"+offer.AdditionalProducts);
         ClearCosts();rows.Clear();foreach(var cost in offer.Costs){var row=Instantiate(_costRowTemplate,_costContainer);row.SetData(cost);row.gameObject.SetActive(true);rows.Add(row);}
         QuantityChanged(quantityInput.text);
         gameObject.SetActive(true);RefreshAvailability();Canvas.ForceUpdateCanvases();if(_infoScroll){_infoScroll.StopMovement();_infoScroll.verticalNormalizedPosition=1;}

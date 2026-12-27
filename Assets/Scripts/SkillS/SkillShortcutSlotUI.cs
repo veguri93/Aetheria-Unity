@@ -229,6 +229,7 @@ public class SkillShortcutSlotUI :
 
         referenceId =
             id;
+        WarehouseItemHover.Attach(gameObject,type==ShortcutType.Item ? id : 0);
 
         unavailable = type==ShortcutType.Item && !ItemPolicy.Actionable(id) || type==ShortcutType.Skill && TrainingSession.Current is TrainingSession session &&
             !session.Allows(slotNumber,id);
@@ -271,6 +272,7 @@ public class SkillShortcutSlotUI :
 
     public void ClearShortcut()
     {
+        WarehouseItemHover.Attach(gameObject,0);
         unavailable=false;
         if(keyText) keyText.text=slotNumber<=12 ? $"F{slotNumber}" : "";
         if (potionFeedback) potionFeedback.enabled = false;

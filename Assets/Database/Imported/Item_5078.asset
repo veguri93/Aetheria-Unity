@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.iron_rivets
-    description: 
+    description: Small iron fasteners for joining plates and straps.
     icon: {fileID: 21300000, guid: 50fb179b642198246a007da99236efaf, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

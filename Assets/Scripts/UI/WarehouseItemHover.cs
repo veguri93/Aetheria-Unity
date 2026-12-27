@@ -6,9 +6,24 @@ public sealed class WarehouseItemHover : MonoBehaviour, IPointerEnterHandler, IP
     private ItemVisualDefinition definition;
     private ClientItemInstance inventoryItem;
     private bool showing;
+    private static InventoryUI inventory;
+    internal static ItemVisualDefinition Visual(int id)
+    {
+        if (!inventory) inventory=Object.FindAnyObjectByType<InventoryUI>(FindObjectsInactive.Include);
+        return inventory && inventory.ItemVisuals ? inventory.ItemVisuals.DisplayItem(id) : ItemVisualDefinition.Unresolved(id);
+    }
+
+    // Shared by template-only rows. Never borrow a different owned object's stats.
+    internal static void Attach(GameObject target, int id)
+    {
+        var hover=target.GetComponent<WarehouseItemHover>();
+        if (!hover && id>0) hover=target.AddComponent<WarehouseItemHover>();
+        if (hover && hover.definition?.ItemId!=id) hover.Bind(id>0 ? Visual(id) : null,null);
+    }
 
     internal void Bind(ItemVisualDefinition visual, ClientItemInstance source)
     {
+        Hide();
         definition = visual;
         inventoryItem = source;
     }
@@ -25,7 +40,7 @@ public sealed class WarehouseItemHover : MonoBehaviour, IPointerEnterHandler, IP
 
     private void Hide()
     {
-        if (showing && ItemTooltipUI.Instance) ItemTooltipUI.Instance.Hide();
+        if (showing && ItemTooltipUI.Instance) ItemTooltipUI.Instance.HideFrom((RectTransform)transform);
         showing = false;
     }
 }

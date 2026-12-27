@@ -8,6 +8,19 @@ internal enum ItemCategory
     Weapon, Armor, Accessory, Currency, Consumable, CraftingMaterial, EmpowermentScroll,
     QuestItem, Spellbook, Recipe, SpecialItem, Miscellaneous
 }
+internal static class ItemLabels
+{
+    internal static string Category(string key) => key switch
+    {
+        "Weapon" => "Weapon", "Armor" => "Armor", "Accessory" => "Accessory",
+        "Currency" => "Currency", "Consumable" => "Consumable",
+        "CraftingMaterial" => "Crafting Material", "EmpowermentScroll" => "Empowerment Scroll",
+        "QuestItem" => "Quest Item", "Spellbook" => "Spellbook", "Recipe" => "Recipe",
+        "SpecialItem" => "Special Item", "Miscellaneous" => "Miscellaneous",
+        "Potion" => "Potion", _ => "Item"
+    };
+}
+
 internal enum ItemRight { Trade, Drop, Sell, Destroy, Warehouse, Multisell, Use, Equip }
 
 internal sealed class ItemPolicy

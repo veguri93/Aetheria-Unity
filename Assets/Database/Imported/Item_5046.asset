@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.tempered_steel
-    description: 
+    description: Heat-treated steel that balances hardness and toughness.
     icon: {fileID: 21300000, guid: b2da4f794fbee9d4387fda19cf664393, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

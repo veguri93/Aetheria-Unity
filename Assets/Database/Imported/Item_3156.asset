@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: A mage's robe cut for wide sweeps of the arms.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

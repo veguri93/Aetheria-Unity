@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.flax_fiber
-    description: 
+    description: Long plant fibers ready to be spun into linen thread.
     icon: {fileID: 21300000, guid: 580acdd9e032ab942a1a8e1fa07df5f1, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

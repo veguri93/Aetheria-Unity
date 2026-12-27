@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.beeswax
-    description: 
+    description: Natural wax for coating thread and finishing surfaces.
     icon: {fileID: 21300000, guid: e6ea80a9a28213b44a1ba720af7b1c3c, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

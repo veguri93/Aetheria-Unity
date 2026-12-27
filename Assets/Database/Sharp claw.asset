@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.sharp_claw
-    description: Craft Item
+    description: A curved claw that retains its sharp tip.
     icon: {fileID: 21300000, guid: ebcd32f3d458576429d4bc90d956698b, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

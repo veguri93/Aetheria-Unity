@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_legs
-    description: 
+    description: Light leggings that bend easily at the knee.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

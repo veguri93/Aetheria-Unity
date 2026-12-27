@@ -18,7 +18,7 @@ MonoBehaviour:
     type: EmpowermentScroll
     itemCategory: EmpowermentScroll
     iconKey: icon.armor_empowerment_t1
-    description: 
+    description: An ancient scroll intended to empower Tier 1 armor.
     icon: {fileID: 21300000, guid: 27e30216e82396e4bb489d6ff63e6900, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

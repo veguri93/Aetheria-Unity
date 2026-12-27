@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Potion
     itemCategory: Consumable
     iconKey: icon.health_potion
-    description: Potion used to heal instantly for 200 HP.
+    description: Restores HP immediately.
     icon: {fileID: 21300000, guid: 71b84c0dbb06e3843affea9ed920e105, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

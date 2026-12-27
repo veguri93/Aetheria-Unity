@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.flame_essence
-    description: 
+    description: Concentrated fire energy used in elemental crafting.
     icon: {fileID: 21300000, guid: 5cb657c82b235054b97cafa797658267, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

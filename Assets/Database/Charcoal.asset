@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.charcoal
-    description: Charcoal burnt out of yggdrasil tree, used for crafting
+    description: Burnt hardwood used as fuel in metalworking and crafting.
     icon: {fileID: 21300000, guid: 5a0398d7eadda1143aabc23c74524c3b, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

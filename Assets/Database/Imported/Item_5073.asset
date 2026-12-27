@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.enchanted_fabric
-    description: 
+    description: Cloth imbued with magic for use in arcane tailoring.
     icon: {fileID: 21300000, guid: 6af382540b45ab041a8a51e1a7bb3fc0, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

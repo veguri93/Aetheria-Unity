@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_feet
-    description: 
+    description: Cloth shoes paired with Runewoven vestments.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

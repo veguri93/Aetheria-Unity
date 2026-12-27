@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_feet
-    description: 
+    description: Protective boots made for quick changes of footing.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

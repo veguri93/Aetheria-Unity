@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_helmet
-    description: 
+    description: A fighter's helm from the flexible Ironfang set.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

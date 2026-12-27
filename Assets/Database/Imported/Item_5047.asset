@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.aethersteel_bar
-    description: 
+    description: Aether-infused steel prepared for magical metalwork.
     icon: {fileID: 21300000, guid: ffcd10ddc3087c74f99624fe5a7f7328, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

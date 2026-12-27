@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Windshade gloves for a light touch on the bowstring.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

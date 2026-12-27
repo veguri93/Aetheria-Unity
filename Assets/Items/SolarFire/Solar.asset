@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Staff
     itemCategory: Weapon
     iconKey: icon.weapon_iron_sword
-    description: 
+    description: A battle staff suited to sweeping blows and short jabs.
     icon: {fileID: 21300000, guid: b408f373af28dfd4390e040b068598ff, type: 3}
     prefab: {fileID: 919132149155446097, guid: 9da7d7d66d0b2b245a0e51414a2a6828, type: 3}
     gripReference: 1004

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_helmet
-    description: 
+    description: An iron helm for holding the front line.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

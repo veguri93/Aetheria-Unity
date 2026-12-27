@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.tree_resin
-    description: 
+    description: Sticky sap used to bind or seal crafted parts.
     icon: {fileID: 21300000, guid: 8a68463e3ed12b745be214e05a6c4f2f, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

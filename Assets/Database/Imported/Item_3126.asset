@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: A broad plate shielding the chest and ribs.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

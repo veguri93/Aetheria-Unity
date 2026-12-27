@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.hardwood
-    description: Craft Item
+    description: Dense wood prized for its strength and durability.
     icon: {fileID: 21300000, guid: 0afaf669cb6368340b429ccc0b0e4320, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

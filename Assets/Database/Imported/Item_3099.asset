@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_feet
-    description: 
+    description: Walking boots made to flex through each stride.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

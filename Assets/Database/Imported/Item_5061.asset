@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.sulfur
-    description: 
+    description: A yellow mineral used in alchemical preparations.
     icon: {fileID: 21300000, guid: 8fab4d51941db76419d4483baf5db343, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

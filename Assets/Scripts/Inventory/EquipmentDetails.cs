@@ -26,11 +26,11 @@ internal static class EquipmentDetails
         return stat+" "+prefix+n.ToString("G", CultureInfo.InvariantCulture)+unit;
     }));
 
-    internal static string Describe(PublicMetadata data, JsonElement item, int? level)
+    internal static string Describe(PublicMetadata data, JsonElement item, int? level, bool includeDescription=true)
     {
         var lines = new List<string>();
         void Add(string line) { if (!string.IsNullOrWhiteSpace(line)) lines.Add(line); }
-        Add(item.Text("description"));
+        if(includeDescription) Add(item.Text("description"));
         string weapon = item.Text("weaponType"), armor = item.Text("armorType");
         bool shield = item.GetProperty("isShield").GetBoolean();
         string slots = Slots(item,"slots"), blocked = Slots(item,"blockedSlots");
@@ -48,9 +48,11 @@ internal static class EquipmentDetails
         var p = item.GetProperty("potion");
         if (p.ValueKind == JsonValueKind.Object)
         {
+            string Time(string key) => includeDescription ? p.GetProperty(key)+" ms" :
+                (p.GetProperty(key).GetDouble()/1000).ToString("0.###",CultureInfo.InvariantCulture)+"s";
             Add($"{p.GetProperty("power")} {p.Text("resource")} "+(p.Text("kind")=="Instant" ? "instant" :
-                $"per tick · {p.GetProperty("ticks")} ticks every {p.GetProperty("intervalMs")} ms"));
-            Add($"Activation {p.GetProperty("activationMs")} ms · Reuse {p.GetProperty("reuseMs")} ms");
+                $"per tick · {p.GetProperty("ticks")} ticks every {Time("intervalMs")}"));
+            Add($"Activation {Time("activationMs")} · Reuse {Time("reuseMs")}");
             if (p.Text("group") is string group) Add("Group "+group);
         }
         if (PublicMetadata.Optional(item,"teachesSkillId") is int teaches) Add("Teaches "+data.Skills[teaches].Text("name"));

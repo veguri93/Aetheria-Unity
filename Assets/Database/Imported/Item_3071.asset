@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: A breastplate of dark steel covering the torso.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

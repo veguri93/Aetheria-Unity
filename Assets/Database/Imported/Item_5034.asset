@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.duskpetal
-    description: 
+    description: A dark flower petal suited to delicate infusions.
     icon: {fileID: 21300000, guid: be3bb691a3e9faa4e9e87b753ff761a1, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

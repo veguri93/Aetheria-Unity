@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.aetherbloom
-    description: 
+    description: A flower rich in aether, valued in magical preparations.
     icon: {fileID: 21300000, guid: 5b8437838e49d0643b2bd3fea444165c, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_legs
-    description: 
+    description: Leg protection for standing firm under attack.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

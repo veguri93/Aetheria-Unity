@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.amber
-    description: 
+    description: Hardened tree resin that takes a warm polish.
     icon: {fileID: 21300000, guid: 131b18826450a94419f01193b540bb42, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

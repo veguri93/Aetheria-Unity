@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_gloves
-    description: 
+    description: Hand armor suited to keeping a weapon raised in guard.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

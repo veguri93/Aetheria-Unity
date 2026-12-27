@@ -115,11 +115,28 @@ internal sealed class PublicMetadata
         {
             File.WriteAllBytes(temp, data);
             token.ThrowIfCancellationRequested();
-            if (File.Exists(path)) File.Replace(temp, path, null);
-            else File.Move(temp, path);
+            // Windows can briefly hold a just-replaced cache open. Retry only the
+            // atomic publication, never remove the last verified file first.
+            for (int attempt=0; ; attempt++)
+            {
+                try
+                {
+                    if (File.Exists(path)) File.Replace(temp, path, null);
+                    else File.Move(temp, path);
+                    break;
+                }
+                catch (IOException) when (attempt < 2)
+                {
+                    await Task.Delay(40, token).ConfigureAwait(false);
+                }
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
-        { /* A read-only cache does not invalidate a verified download. */ }
+        {
+#if UNITY_EDITOR
+            UnityEngine.Debug.LogWarning("Metadata cache could not be refreshed: "+e.Message);
+#endif
+        }
         finally
         {
             try { if (File.Exists(temp)) File.Delete(temp); }

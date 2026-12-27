@@ -18,7 +18,7 @@ MonoBehaviour:
     type: EmpowermentScroll
     itemCategory: EmpowermentScroll
     iconKey: icon.greater_armor_empowerment_t5
-    description: 
+    description: An advanced empowerment scroll intended for Tier 5 armor.
     icon: {fileID: 21300000, guid: 53eb0b63718e2d942bc3a9ec4cfbfd88, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

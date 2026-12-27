@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.mooncap
-    description: 
+    description: A mushroom cap suitable for drying and grinding.
     icon: {fileID: 21300000, guid: 018af7223dda53940835ac45cfd8d4bc, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.forged_blade
-    description: 
+    description: A blade shaped at the forge, ready for fitting and finishing.
     icon: {fileID: 21300000, guid: ec0cdd996daca0041ae82d9213279619, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

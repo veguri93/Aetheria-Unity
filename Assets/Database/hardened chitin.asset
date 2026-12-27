@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.hardened_chitin
-    description: Craft Item.
+    description: A rigid piece of outer shell useful for reinforcing equipment.
     icon: {fileID: 21300000, guid: 29c6175bb1387ce4ab8fe7f85bb66822, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

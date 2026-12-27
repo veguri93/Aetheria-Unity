@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_helmet
-    description: 
+    description: A heavy helm designed for the heart of a melee.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

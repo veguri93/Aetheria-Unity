@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.animal_bone
-    description: Craft Item
+    description: A hard piece of bone suitable for carving.
     icon: {fileID: 21300000, guid: f9d85717baa4d0f48900748a23915363, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

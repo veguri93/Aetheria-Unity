@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_feet
-    description: 
+    description: A pair of light shoes in the Starweave style.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

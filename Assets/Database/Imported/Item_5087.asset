@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.spirit_dust
-    description: 
+    description: A fine dust carrying traces of spiritual energy.
     icon: {fileID: 21300000, guid: 954a379d6c39ff64ab48f4cc97546cfb, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: A flowing robe for practicing the magical arts.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.mithril_bar
-    description: 
+    description: A bar of mithril for fine smithing.
     icon: {fileID: 21300000, guid: 126a4420ceb195e4a83f6129c05f896c, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

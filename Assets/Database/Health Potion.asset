@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Potion
     itemCategory: Consumable
     iconKey: icon.health_potion
-    description: Health Potion that heals you for several seconds.
+    description: Restores HP gradually.
     icon: {fileID: 21300000, guid: a758985d07d4636429e57d8f25c91c4c, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

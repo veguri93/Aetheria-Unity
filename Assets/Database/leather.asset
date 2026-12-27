@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.leather
-    description: Craft Item
+    description: Tanned hide that can be cut, shaped and stitched.
     icon: {fileID: 21300000, guid: ae5f5428d4c576f4d9e0f93a92eb7f49, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.primordial_essence
-    description: 
+    description: A raw concentration of primal energy used in arcane crafting.
     icon: {fileID: 21300000, guid: 04d0214682db9fb46b0dcf55729aff5c, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

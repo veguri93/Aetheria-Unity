@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: A fitted steel plate guarding the breast.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

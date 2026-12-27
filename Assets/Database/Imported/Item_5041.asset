@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.linen_cloth
-    description: 
+    description: Woven flax cloth used for garments and linings.
     icon: {fileID: 21300000, guid: a093334bd606efb4e9581c73e6d2bab8, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

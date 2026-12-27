@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.silver_bar
-    description: Craft Item
+    description: Refined silver suited to fine metalwork.
     icon: {fileID: 21300000, guid: afdb8437ac67b874e95221153ef4b967, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

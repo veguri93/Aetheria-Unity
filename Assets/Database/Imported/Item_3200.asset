@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_helmet
-    description: 
+    description: A shrouding hood for a robed spellcaster.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

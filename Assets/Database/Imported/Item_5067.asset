@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.cotton
-    description: 
+    description: Soft fibers that can be spun or used as padding.
     icon: {fileID: 21300000, guid: 07ea7bed6a5e5fa458ae749b12c6c2a5, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

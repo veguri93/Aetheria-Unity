@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Sword
     itemCategory: Weapon
     iconKey: icon.weapon_iron_sword
-    description: Big Sword Ironcleaver Forged By Craftsmans to Fight Against Dark.
+    description: A sword meant for cutting strokes in the thick of battle.
     icon: {fileID: 21300000, guid: a449c42f32c192747a0c8a2d25b27318, type: 3}
     prefab: {fileID: 919132149155446097, guid: b5d5d4c1001c28a41b417093df097cf5, type: 3}
     gripReference: 0

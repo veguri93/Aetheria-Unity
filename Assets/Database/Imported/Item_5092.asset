@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.celestial_shard
-    description: 
+    description: A small fragment of celestial material for arcane work.
     icon: {fileID: 21300000, guid: 252a920c05abe034ba46cfabf88d5e57, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

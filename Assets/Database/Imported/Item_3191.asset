@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: A supple chest covering for combat in motion.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

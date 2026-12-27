@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.leather_grip
-    description: 
+    description: A leather covering for a firm, comfortable hold.
     icon: {fileID: 21300000, guid: 0509ddeee1281aa4aac6787ee8278ae8, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

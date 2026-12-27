@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.pure_aether
-    description: 
+    description: Aether in a highly refined form, free of other materials.
     icon: {fileID: 21300000, guid: 819b2f3fae37e7f47846a0e681a7a050, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

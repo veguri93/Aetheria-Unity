@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.softwood
-    description: 
+    description: Light wood that is easy to cut and shape.
     icon: {fileID: 21300000, guid: 079ed5684c48f324481a841e499c1a27, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

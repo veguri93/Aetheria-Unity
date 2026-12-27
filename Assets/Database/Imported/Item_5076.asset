@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.wooden_handle
-    description: 
+    description: A shaped wooden handle ready to be fitted to a tool or weapon.
     icon: {fileID: 21300000, guid: 794ea5193a5a46b4bb0dd6ba4ea7abcf, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

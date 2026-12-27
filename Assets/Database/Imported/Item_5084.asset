@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.arcane_core
-    description: 
+    description: A concentrated source of magic for crafted objects.
     icon: {fileID: 21300000, guid: c22701f0ee14269448a8f9038972e47f, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

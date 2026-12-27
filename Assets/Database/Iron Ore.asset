@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.iron_ore
-    description: Craft Item
+    description: Raw ore containing iron, ready for refining.
     icon: {fileID: 21300000, guid: f0a0043faf7646b4e87aa18817033598, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

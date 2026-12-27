@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_legs
-    description: 
+    description: Supple leg guards for a crouched stance.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

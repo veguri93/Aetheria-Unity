@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.beast_fang
-    description: Craft Item
+    description: A long animal tooth with a hard point suitable for carving.
     icon: {fileID: 21300000, guid: 97f08a3fc98c7a5488875cde97b937a7, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

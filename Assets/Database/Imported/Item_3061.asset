@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_chest
-    description: 
+    description: Ironcrest torso armor built to take direct blows.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

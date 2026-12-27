@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_helmet
-    description: 
+    description: A woven hood for an apprentice spellcaster.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

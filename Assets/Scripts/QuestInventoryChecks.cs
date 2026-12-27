@@ -78,7 +78,7 @@ static class QuestInventoryChecks
         var entry=mismatch.RootElement.GetProperty("items").EnumerateArray().Single(r=>r.GetProperty("id").GetInt32()==2003);
         var policy=new ItemPolicy(entry);
         Check(policy.Quest && !policy.Allows(ItemRight.Trade),"category wins conflicting flags");
-        return data;
+        return TooltipChecks.Refresh(json,file,data);
     }
     static IEnumerator Test()
     {
@@ -113,6 +113,7 @@ static class QuestInventoryChecks
         inv.ShowQuestItems();
         Check(inv.VisibleCount==2 && Slots().All(x=>x.Item.IsQuestItem && x.ShortcutReferenceId==0),"quest-only grid, no shortcut source");
         Check(Slots().Single(x=>x.Item.ObjectId==52).Item.Quantity==12,"acquisition");
+        TooltipChecks.Protected(inv.ItemVisuals,Slots().Single(x=>x.Item.ObjectId==52));
         Check(!ItemPolicy.Actionable(2001) && !ItemPolicy.Actionable(2003),"packet-only and metadata-only protection");
         Check(!ItemPolicy.Actionable(999999),"unknown template closed");
         Check(!InventoryUI.CanDrop(Slots()[0].Item),"drop confirmation blocked");
@@ -148,11 +149,13 @@ static class QuestInventoryChecks
         catch(InvalidDataException){Check(ClientInventory.Items.Count==3,"malformed replacement is atomic");}
         Feed("");
         Check(ClientInventory.Items.Count==0 && inv.VisibleCount==0,"empty snapshot clears");
+        var tooltips=TooltipChecks.Render(inv.ItemVisuals);
+        while(tooltips.MoveNext())yield return tooltips.Current;
         Feed(bag);c.enabled=false;
         Check(ClientInventory.Items.Count==0,"disconnect");
         c.enabled=true;Login();inv.gameObject.SetActive(true);inv.ShowQuestItems();Feed(Row(52,2003,3,true));
         Check(Slots().Single().Item.Quantity==3,"reconnect new snapshot");
-        c.enabled=false;
+        MouseChecks.Run(c,inv);
     }
 }
 #endif

@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Armor
     itemCategory: Armor
     iconKey: icon.armor_helmet
-    description: 
+    description: A flexible hide hood for a lightly armored fighter.
     icon: {fileID: 0}
     prefab: {fileID: 0}
     gripReference: 0

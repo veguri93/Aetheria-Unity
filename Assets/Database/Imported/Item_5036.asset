@@ -18,7 +18,7 @@ MonoBehaviour:
     type: CraftingMaterial
     itemCategory: CraftingMaterial
     iconKey: icon.sunblossom_pollen
-    description: 
+    description: Fine grains of pollen collected from sunblossoms.
     icon: {fileID: 21300000, guid: d1862bb34c2dce74293eab86bf4000ba, type: 3}
     prefab: {fileID: 0}
     gripReference: 0

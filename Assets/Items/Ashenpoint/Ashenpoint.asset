@@ -18,7 +18,7 @@ MonoBehaviour:
     type: Spear
     itemCategory: Weapon
     iconKey: icon.weapon_iron_sword
-    description: Spear Made of Legendary Tree of Life Roots.
+    description: A pointed spear for thrusting at an opponent.
     icon: {fileID: 21300000, guid: 64e66b398876d1041a5b4b8e9cfac596, type: 3}
     prefab: {fileID: 919132149155446097, guid: 9e259563b531ea94da3279d04597e2a2, type: 3}
     gripReference: 0
