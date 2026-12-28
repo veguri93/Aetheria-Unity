@@ -21,13 +21,46 @@ public class GameServerConnection : MonoBehaviour
     internal TrainingSession Training { get; private set; }
     internal CombatSession Combat { get; private set; }
     internal OwnedRegistry Units { get; private set; }
-    private void LateUpdate() => Combat?.Tick();
+    internal AdminSession Administration {get;private set;}
+    private AdminPanel adminPanel;
+    private void LateUpdate()
+    {
+        Combat?.Tick();
+        Administration?.Tick(Time.realtimeSinceStartupAsDouble);
+    }
+
+    private void OpenAdministration()
+    {
+        if(!secure) { AdminText("Administration requires secure world entry.");return; }
+        if(Administration==null)
+        {
+            var owner=channel;
+            var session=new AdminSession((seq,line)=>SendAdministration(owner,seq,line),AdminText);
+            Administration=session;
+            adminPanel=gameObject.AddComponent<AdminPanel>();
+            adminPanel.Bind(session);
+        }
+        Administration.Toggle();
+    }
+    private static void AdminText(string text)=>ChatManager.Instance?.AddCombatMessage(GameMessageType.System,text,61);
+    private async void SendAdministration(GameplayChannel owner,long seq,string payload)
+    {
+        try
+        {
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            await owner.WriteAsync(timeout.Token,BuildPacket(155,payload));
+        }
+        catch(Exception){ if(channel==owner)Administration?.Fail(seq); }
+    }
     private void OnGUI() => Combat?.Cues.Draw();
     private PublicMetadata legacyMetadata;
     internal bool PolicyRequired {get;private set;}
     internal PublicMetadata ItemCatalog => Views != null ? Views.Metadata : legacyMetadata;
     private void ReleaseViews()
     {
+        Administration?.Dispose();
+        Administration=null;
+        if(adminPanel){adminPanel.Shutdown();Destroy(adminPanel);adminPanel=null;}
         if (GroundItemManager.Instance) GroundItemManager.Instance.ClearSession();
         else WorldPointer.Reset();
         if (Training!=null && NpcHtmlWindow.Instance) NpcHtmlWindow.Instance.Hide();
@@ -247,6 +280,11 @@ public class GameServerConnection : MonoBehaviour
         // installation only the initial spawn is exclusive to the snapshot.
         var active = channel;
         if (active == null || !active.Open) return;
+        if(secure && ready && packet.Type==156)
+        {
+            Administration?.Receive(packet.Data);
+            return;
+        }
         var stage = !ready && packet.Type == 7 ? EntryCapabilities.Stage.Snapshot : EntryCapabilities.Stage.Playing;
         var route = secure ? active.Capabilities.Classify(packet.Type, stage)
             : packet.Type >= 115 ? new EntryCapabilities(active.Potions != null, active.MonsterSync).Classify(packet.Type, stage)
@@ -354,6 +392,11 @@ public class GameServerConnection : MonoBehaviour
             if (string.IsNullOrWhiteSpace(message))
                 return;
 
+            if(message.Trim().Equals("//admin",StringComparison.OrdinalIgnoreCase))
+            {
+                OpenAdministration();
+                return;
+            }
             string data =
                 type.ToString() + "|Local|" + message.Trim();
 

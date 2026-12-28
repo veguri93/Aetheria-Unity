@@ -156,6 +156,8 @@ static class QuestInventoryChecks
         c.enabled=true;Login();inv.gameObject.SetActive(true);inv.ShowQuestItems();Feed(Row(52,2003,3,true));
         Check(Slots().Single().Item.Quantity==3,"reconnect new snapshot");
         MouseChecks.Run(c,inv);
+        var admin=AdminChecks.Run(c,data);
+        while(admin.MoveNext())yield return admin.Current;
     }
 }
 #endif

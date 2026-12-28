@@ -88,6 +88,7 @@ public class ItemTooltipUI : MonoBehaviour
     // different inventory instance that happens to share the template.
     private Image itemIcon;
     private RectTransform anchor;
+    private Canvas adminLayer;
     private readonly Vector3[] corners = new Vector3[4];
     private Vector2 canvasSize;
     private float zoom;
@@ -368,6 +369,14 @@ public class ItemTooltipUI : MonoBehaviour
     private void ShowAt(RectTransform source)
     {
         anchor = source;
+        var owner = source.GetComponentInParent<Canvas>();
+        if (owner && owner.rootCanvas.gameObject.name=="Aetheia Administration")
+        {
+            adminLayer = tooltipRoot.GetComponent<Canvas>() ?? tooltipRoot.AddComponent<Canvas>();
+            adminLayer.overrideSorting = true;
+            adminLayer.sortingOrder = owner.rootCanvas.sortingOrder+1;
+        }
+        else if(adminLayer) adminLayer.overrideSorting=false;
         tooltipRoot.transform.SetAsLastSibling();
         tooltipRoot.SetActive(true);
         Position(true);

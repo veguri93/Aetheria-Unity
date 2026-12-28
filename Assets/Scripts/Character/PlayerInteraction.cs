@@ -11,6 +11,7 @@ public class PlayerInteraction : MonoBehaviour
     [SerializeField]
     private SkillDatabase skillDatabase;
 
+    internal SkillDatabase SkillVisuals => skillDatabase;
     private WorldItemDrop pendingPickup;
 
     private const float PickupRange = 2f;

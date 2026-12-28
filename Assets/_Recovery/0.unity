@@ -112327,7 +112327,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1601167399}
   m_HandleRect: {fileID: 1601167398}
   m_Direction: 2
-  m_Value: 1
+  m_Value: 0
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -143779,7 +143779,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 390060772}
   m_HandleRect: {fileID: 390060771}
   m_Direction: 2
-  m_Value: 0
+  m_Value: 1
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -153241,7 +153241,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 156418486}
   m_HandleRect: {fileID: 156418484}
   m_Direction: 2
-  m_Value: 0
+  m_Value: 1
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -164406,6 +164406,14 @@ MonoBehaviour:
   passwordInput: {fileID: 228179383}
   useLegacyGameServerLogin: 0
   gameServerPlayerCertificate: {fileID: 4900000, guid: 32da51ee5723405a9e0dce265885e853, type: 3}
+  potionSync: 1
+  monsterSync: 1
+  requestMetadata: 1
+  requestViews: 1
+  requestTraining: 1
+  requestCombatPresentation: 1
+  requestOwnedEntities: 1
+  requestEngineering: 1
   loginArtwork: {fileID: 0}
   serverArtwork: {fileID: 0}
   characterArtwork: {fileID: 0}
@@ -164769,7 +164777,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 520425325}
   m_HandleRect: {fileID: 520425323}
   m_Direction: 2
-  m_Value: 0
+  m_Value: 1
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
