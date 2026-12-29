@@ -23,6 +23,7 @@ public class GameServerConnection : MonoBehaviour
     internal OwnedRegistry Units { get; private set; }
     internal AdminSession Administration {get;private set;}
     private AdminPanel adminPanel;
+    private int adminOwnerId;
     private void LateUpdate()
     {
         Combat?.Tick();
@@ -36,6 +37,7 @@ public class GameServerConnection : MonoBehaviour
         {
             var owner=channel;
             var session=new AdminSession((seq,line)=>SendAdministration(owner,seq,line),AdminText);
+            session.OwnerId=adminOwnerId;
             Administration=session;
             adminPanel=gameObject.AddComponent<AdminPanel>();
             adminPanel.Bind(session);
@@ -58,6 +60,7 @@ public class GameServerConnection : MonoBehaviour
     internal PublicMetadata ItemCatalog => Views != null ? Views.Metadata : legacyMetadata;
     private void ReleaseViews()
     {
+        adminOwnerId=0;
         Administration?.Dispose();
         Administration=null;
         if(adminPanel){adminPanel.Shutdown();Destroy(adminPanel);adminPanel=null;}
@@ -155,6 +158,7 @@ public class GameServerConnection : MonoBehaviour
         ownerPose = new OwnerPoseState();
         secure = true;
         channel = admitted;
+        adminOwnerId=selected.Id;
         Training = admitted.Capabilities.Training ? new TrainingSession() : null;
         PolicyRequired=metadata?.HasPolicies==true || metadataRequested;
         legacyMetadata = admitted.Capabilities.Views ? null : metadata;

@@ -82,6 +82,7 @@ public class CameraController : MonoBehaviour
 
     private void ZoomCamera()
     {
+        if (Mouse.current != null && AdminPanel.ConsumesWheel(Mouse.current.position.ReadValue())) return;
         float scroll = _controls.Player.Zoom.ReadValue<float>();
 
         if (Mathf.Abs(scroll) >= 0.01f)
