@@ -32,6 +32,8 @@ public static class SkillToggleTracker
             skillId);
     }
 
+    internal static void ReconcileOwnership()=>ActiveSkillIds.RemoveWhere(id=>!ClientSkillBook.HasSkill(id));
+
     public static void Clear()
     {
         ActiveSkillIds.Clear();

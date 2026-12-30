@@ -66,26 +66,6 @@ public sealed partial class AdminPanel
                     if(!Reason(message)){Warn("Use 3–120 characters including a letter.");return;}
                     Confirm("Announce to every connected player?\n\n"+message,()=>Request("announce "+message,_=>inputs.Remove("broadcast")));
                 }));break;
-            case "History":
-                Heading("Action history");
-                if(session.ReviewAction!=null)
-                    Line("Pending review: "+session.ReviewAction+". Check My actions. If needed, page back to the preceding request, then return to the result.",Gold);
-                Row(Do("history","My actions",()=>History("history")),Do("lowerlogs","Lower ranks",()=>History("lowerlogs")),
-                    Do("logs","All actions",()=>History("logs")));
-                if(page.ValueKind==JsonValueKind.Array)
-                {
-                    if(page.GetArrayLength()==0)Line("No earlier entries.");
-                    foreach(var e in page.EnumerateArray())
-                    {
-                        Line("#"+e.GetProperty("seq")+"   "+e.Text("utc")+"   "+e.Text("action")+"   /   "+e.Text("result"),Gold);
-                        Line($"Account {e.GetProperty("actor")}   •   Character {e.GetProperty("character")}   →   {e.Text("target")}");
-                        Line(e.Text("details"));Line(e.Text("request"),Muted);
-                        if(list=="history" && session.Reviewable(e))
-                            Row(("Review outcome #"+e.GetProperty("seq"),()=>ReviewOutcome(e)));
-                    }
-                    if(page.GetArrayLength()==5)Row(("Earlier entries",()=>History(list,page[4].GetProperty("seq").GetInt64())));
-                }
-                break;
         }
     }
     void Coordinates()=>Request("coords",data=>{
@@ -101,42 +81,6 @@ public sealed partial class AdminPanel
         else if(key=="goto")Request("goto "+name);
         else if(session.Can("character")){resume="Summon";SelectName(name);}
         else Confirm("Summon "+name+" to your location?",()=>Request("summon "+name));
-    }
-    void History(string command,long before=0)=>Request(command+(before==0?"":" "+before),data=>{
-        if(data.GetArrayLength()>5)throw new FormatException();
-        foreach(var row in data.EnumerateArray())
-        {
-            row.GetProperty("seq").GetInt64();N(row,"actor");N(row,"character");
-            foreach(var k in new[]{"action","utc","result","target","details","request"})row.Text(k);
-        }
-        if(command=="history")session.ObserveHistory(data);
-        list=command;page=data;resetScroll=true;
-    });
-    void ReviewOutcome(JsonElement row)
-    {
-        int view=revision;
-        if(list!="history" || !session.Reviewable(row))return;
-        string action=row.Text("action"),targetText=row.Text("target");
-        Confirm("I reviewed "+action+" / "+row.Text("result")+"\n"+targetText+"\n"+row.Text("details")+
-            "\n"+row.Text("request")+"\nUnlock changes without repeating this operation?",()=>{
-            if(view!=revision || list!="history" || !session.Acknowledge(row))return;
-            ResetView();
-            string[] parts=targetText.Split(' ');
-            if(parts.Length>1 && int.TryParse(parts[1],out int id) && id>0)
-            {
-                if(parts[0]=="character" && session.Can("character"))
-                {
-                    Show("Character","Inspect");
-                    if(action is "additem" or "removeitem" && session.Can("inventory"))resume="Inventory";
-                    if(action is "grantskill" or "removeskill" && session.Can("skills"))resume="Skills";
-                    Choose(id);return;
-                }
-                if(parts[0]=="entity" && session.Can("npc") && action!="delete")
-                {Show("World target","Inspect");InspectNpc(id,null);return;}
-            }
-            if(action=="teleport" && session.Can("coords")){Show("Teleport","Coordinates");Coordinates();}
-            else if(session.Can("admin"))Request("admin");
-        });
     }
     JsonElement territories,categories,locations,destination;
     string region="all",regionName="All Territories",category="all";

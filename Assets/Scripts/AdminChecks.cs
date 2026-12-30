@@ -15,6 +15,8 @@ using Object=UnityEngine.Object;
 internal static class AdminChecks
 {
     const string Dir="Builds/Admin/",Log=Dir+"checks.txt";
+    internal static readonly string RecoveryDirectory=Path.Combine(Application.temporaryCachePath,"GM-Test-"+Guid.NewGuid());
+    static string Receipt(Guid id,string state)=>"{\"operation\":\""+id+"\",\"state\":\""+state+"\"}";
     static int n;
     internal static bool Running;
     static void Check(bool ok,string label)
@@ -82,34 +84,43 @@ internal static class AdminChecks
             review.Toggle();review.Receive(Reply(1,"admin",State(3)));
             review.Request("teleport territories 1");review.Receive(Reply(2,"teleport","{}"));
             Check(messages.Count==0,"catalog reads do not announce teleportation");
-            var anchor=review.LastId;
-            review.Request("mp on");review.Tick(double.MaxValue);
-            Check(!review.Open && messages.Count==1 && messages[0].Contains("No confirmation"),"timeout without success");
-            review.Toggle();review.Receive(Reply(4,"admin",State(3)));
-            Check(!review.Request("mp on"),"uncertain mutation needs audit refresh");
-            review.Request("history",_=>{});review.Receive(Reply(5,"history","[]"));
-            Check(!review.Request("mp on"),"empty history stays locked");
-            var matched=Guid.NewGuid();
-            string Audit(Guid id,long cursor,string result="ok",string key="mp",int character=42,int wire=3)=>
-                $"{{\"request\":\"{id}\",\"seq\":{cursor},\"result\":\"{result}\",\"action\":\"{key}\",\"character\":{character},\"details\":\"seq={wire} test\"}}";
-            string rows="["+Audit(matched,21)+","+Audit(anchor,20,"ok","teleport")+"]";
-            bool presented=false;
-            review.Request("history",data=>{if(presented)review.ObserveHistory(data);});
-            review.Receive(Reply(6,"history",rows));
-            using var doc=System.Text.Json.JsonDocument.Parse(rows);
-            var row=doc.RootElement[0];
-            Check(!review.Reviewable(row) && !review.Request("spawn 1"),"closed history discarded before delivery");
-            presented=true;
-            review.Request("history",review.ObserveHistory);review.Receive(Reply(7,"history",rows));
-            Check(review.Reviewable(row) && !review.Request("xp 42 10 Test"),"matching history still needs review");
-            foreach(string other in new[]{Audit(matched,19),Audit(matched,21,"prepared"),Audit(matched,21,"unconfirmed"),
-                Audit(matched,21,key:"sp"),Audit(matched,21,character:41),Audit(matched,21,wire:4)})
-            {
-                using var unrelated=System.Text.Json.JsonDocument.Parse(other);
-                Check(!review.Acknowledge(unrelated.RootElement),"reject unrelated or unresolved "+other);
-            }
-            Check(review.Acknowledge(row) && !review.Acknowledge(row),"single deliberate outcome review");
-            Check(review.Request("mp on"),"audit recovery allows deliberate request");
+            foreach(string key in new[]{"history","logs","lowerlogs"})
+                Check(!review.Can(key) && !review.Request(key) && review.Chat(key) && !review.Busy,"retired "+key);
+            messages.Clear();
+            review.BindRecovery(RecoveryDirectory,72);
+            Check(!review.Request("xp "+new string('x',200)),"once prefix within length limit");
+            review.Request("xp 42 1 fixture");
+            Guid uuid=review.Operation;
+            Check(uuid!=Guid.Empty && File.ReadAllText(Path.Combine(RecoveryDirectory,"gm-72.pending"))=="xp "+uuid,"persist before send");
+            review.Receive(Reply(3,"xp","null","ok",Guid.NewGuid()));
+            Check(review.Busy && !review.Request("xp 42 1 fixture"),"wrong receipt UUID and double click");
+            review.Tick(double.MaxValue);
+            Check(!review.Open && messages.Last().Contains(uuid.ToString()),"timeout retains UUID");
+            review.Dispose();
+            var writes=new List<string>();
+            review=new AdminSession((_,line)=>writes.Add(line),messages.Add,()=>1);
+            review.BindRecovery(RecoveryDirectory,72);
+            Check(review.ReviewAction=="xp" && review.Operation==uuid && writes.Count==0,"reconnect without replay");
+            review.Toggle();review.Receive(Reply(1,"admin",State(3)));
+            Check(!review.Request("mp on") && !review.Request("status bad"),"uncertain write blocked and invalid UUID rejected");
+            review.Request("status "+uuid);
+            review.Receive(Reply(2,"status",Receipt(Guid.NewGuid(),"committed")));
+            Check(review.Operation==uuid,"unrelated status cannot release");
+            review.Request("status "+uuid);
+            review.Receive(Reply(3,"status",Receipt(uuid,"unknown")));
+            Check(review.Operation==uuid && !review.Request("spawn 1"),"unknown retains hold");
+            review.Request("status "+uuid);review.Close();
+            review.Receive(Reply(4,"status",Receipt(uuid,"committed")));
+            Check(!review.Open && review.Operation==Guid.Empty && review.ReviewAction==null,"closed panel scoped recovery");
+            Check(!File.Exists(Path.Combine(RecoveryDirectory,"gm-72.pending")) && writes.Count==4,"receipt removed without retry");
+            review.Toggle();review.Receive(Reply(5,"admin",State(3)));
+            review.Request("class 42 1 test");
+            review.Receive(Reply(6,"class","null","skill-unverified",review.Operation));
+            Check(messages.Last().Contains("could not be verified") && review.ReviewAction==null,"unverified is rejection not removal");
+            review.Request("xp 42 1 Test");
+            Check(writes.Last()=="1|7|once "+review.Operation+" xp 42 1 Test","exact once wire");
+            review.Receive(Reply(7,"xp","null","busy",review.Operation));
+            Check(review.Request("mp on") && writes.Last()=="1|8|mp on","confirmed failure unlocks and runtime remains unkeyed");
             review.Receive(Reply(8,"mp",State(3).Replace("\"unlimitedMp\":false","\"unlimitedMp\":true")));
             Check(review.FreeMp && messages.Last()=="Unlimited MP enabled.","confirmed MP feedback");
             review.Close();review.Receive(Reply(0,"permissions",State(3,true),"changed",Guid.Empty));
@@ -118,6 +129,19 @@ internal static class AdminChecks
             Check(review.Hidden && !review.God,"reopen uses new state");
         }
         review.Dispose();
+        var typed=new AdminSession((_,__)=>{},messages.Add,()=>1);
+        typed.Chat("additem 7 1001 1 Test");
+        var typedId=typed.Operation;
+        typed.Receive(Reply(1,"additem","null","duplicate",typedId));
+        Check(typedId!=Guid.Empty && typed.ReviewAction=="additem","duplicate is not proof of commit");
+        typed.Chat("status "+typedId);
+        typed.Receive(Reply(2,"status",Receipt(typedId,"committed")));
+        Check(!typed.Open && typed.Operation==Guid.Empty,"typed status resolves while closed");
+        typed.Chat("additem 7 1001 1 Test");
+        Check(!typed.Busy,"rapid typed duplicate suppressed");
+        typed.Receive(Reply(0,"permissions",State(0),"changed",Guid.Empty));
+        typed.Receive(Reply(0,"admin",State(3)));
+        Check(!typed.Open && !typed.Can("admin"),"unsolicited stale open ignored");
         foreach(string outcome in new[]{"ok","busy","unconfirmed"})
         {
             messages.Clear();
@@ -126,11 +150,11 @@ internal static class AdminChecks
             bool painted=false;
             closed.Request("additem 42 1001 1 Test",_=>painted=true,"Granted sword.");
             closed.Close();
-            var answer=Reply(2,"additem","null",outcome);
+            var answer=Reply(2,"additem","null",outcome,closed.Operation);
             closed.Receive(Reply(1,"additem"));closed.Receive(Reply(2,"xp"));
             Check(closed.Busy && messages.Count==0,"closed ignores mismatched "+outcome);
             closed.Receive(answer);closed.Receive(answer);
-            Check(!closed.Open && !closed.Busy && !painted && messages.Single()==(outcome=="ok"?"Granted sword.":AdminSession.Error(outcome)),"closed feedback once "+outcome);
+            Check(!closed.Open && !closed.Busy && !painted && messages.Single().StartsWith(outcome=="ok"?"Granted sword.":AdminSession.Error(outcome)),"closed feedback once "+outcome);
             Check((closed.ReviewAction!=null)==(outcome=="unconfirmed"),"closed uncertainty "+outcome);
             closed.Dispose();
         }
@@ -143,7 +167,7 @@ internal static class AdminChecks
             demote.Request("access 7 "+level+" Test",_=>painted=true,"Access changed.");
             demote.Receive(Reply(0,"permissions",State(level,false,false,"access"),"changed",Guid.Empty));
             Check(demote.Level==level && demote.Busy && !demote.Can("access") && !demote.God && !demote.Hidden && !demote.FreeMp,"immediate reduction "+level);
-            var result=Reply(2,"access",State(3,true,true));
+            var result=Reply(2,"access",State(3,true,true),"ok",demote.Operation);
             demote.Receive(result);demote.Receive(result);
             Check(!painted && !demote.Busy && demote.Open==(level>0) && demote.Level==level && messages.Count(x=>x=="Access changed.")==1,"safe delayed self demotion "+level);
             Check(!demote.Request("access 7 3 Test") && !demote.Can("access"),"cannot regrant "+level);
@@ -202,7 +226,7 @@ internal static class AdminChecks
         var session=connection.Administration;
         var panel=connection.GetComponent<AdminPanel>();
         var dispatch=typeof(GameServerConnection).GetMethod("DispatchGameplay",BindingFlags.NonPublic|BindingFlags.Instance);
-        void Feed(long seq,string key,string json)=>dispatch.Invoke(connection,new object[]{new ClientPacket(156,Reply(seq,key,json))});
+        void Feed(long seq,string key,string json)=>dispatch.Invoke(connection,new object[]{new ClientPacket(156,Reply(seq,key,json,"ok",AdminSession.Durable(key)?session.Operation:(Guid?)null))});
         Feed(1,"admin",State(3));
         yield return new WaitForSecondsRealtime(.6f);
         yield return new WaitForEndOfFrame();
@@ -239,7 +263,7 @@ internal static class AdminChecks
         Click("NPC");Grid(2);
         yield return new WaitForEndOfFrame();Capture("NPC");
         Click("Spawn");
-        bool Sent(string cmd)=>Encoding.UTF8.GetString(wire.ToArray()).Contains(cmd);
+        bool Sent(string cmd)=>System.Text.RegularExpressions.Regex.Replace(Encoding.UTF8.GetString(wire.ToArray()),@"\|once [0-9a-f-]{36} ","|").Contains(cmd);
         long seq=1;
         void Answer(string key,string data)
         {
@@ -268,7 +292,7 @@ internal static class AdminChecks
         Pick("#800");Check(Has("Selected template") && !session.Busy,"list to spawn without execution");
         void CloseDetail(){popup.GetComponentInChildren<Button>().onClick.Invoke();Draw();}
         CloseDetail();Check(!popup.gameObject.activeSelf && panel.Visible,"independent close");
-        Click("Server");Grid(1);yield return new WaitForEndOfFrame();Capture("Server");
+        Click("Server");Check(Find("Announce") && Find("Online Players") && !Find("Admin Logs") && !Find("Check Status"),"server tab no historical controls");Check(window.rect.height==115,"compact server tab");yield return new WaitForEndOfFrame();Capture("Server");
         Click("Online Players");
         Answer("online","{\"page\":1,\"more\":false,\"rows\":[{\"name\":\"Elara\",\"sessionId\":500,\"level\":42}]}");
         Pick("Elara    /    Lv.");
@@ -425,6 +449,11 @@ internal static class AdminChecks
         Answer("class","null");Answer("character",online.Replace("Human Warrior","Vanguard").Replace("\"classId\":0","\"classId\":1"));
         Check(Has("Vanguard"),"profile refresh after class mutation");
         yield return new WaitForSecondsRealtime(10.1f);
+        Check(session.Request("class 78 1 Test"),"class validation request");
+        session.Receive(Reply(++seq,"class","null","skill-unverified",session.Operation));Draw();
+        Check(session.Busy && Sent("1|"+(seq+1)+"|character 78 general"),"unverified class requests inspection");
+        Answer("character",online);Answer("character",skillsJson);
+        Check(!session.Busy && Has("Fixture"),"unverified refreshes authoritative skill list");
         Click("Database");Check(Sent("|directory offline name asc 1 78"),"directory filters retained after edit");Answer("directory",directory);
         var lookup=popup.GetComponentsInChildren<TMP_InputField>().Single(f=>f.name=="lookup");
         lookup.text="Ela";Check(!session.Busy,"no per-key directory traffic");
@@ -477,28 +506,18 @@ internal static class AdminChecks
         var lastPosition=window.anchoredPosition;Open();Check(!panel.Visible && !session.Open,"command closes");
         Open();Feed(++seq,"admin",State(3));Draw();
         Check(lastPosition==window.anchoredPosition,"position retained after reopen");
-        // Use the real secondary window and a server-assigned request UUID.
         yield return new WaitForSecondsRealtime(10.1f);
-        var uncertainId=Guid.NewGuid();
         Check(session.Request("xp 78 1 Fixture"),"submit uncertain fixture once");
+        Guid uncertainId=session.Operation;
         session.Receive(Reply(++seq,"xp","null","unconfirmed",uncertainId));Draw();
-        long xpSeq=seq;
-        string HistoryRow(Guid uuid,string outcome)=>
-            "[{\"seq\":91,\"actor\":7,\"character\":42,\"action\":\"xp\",\"utc\":\"fixture\",\"target\":\"character 78 account 62\",\"details\":\"seq="+xpSeq+" change 1\",\"result\":\""+outcome+"\",\"request\":\""+uuid+"\"}]";
         Open();Answer("admin",State(3));
-        Click("Server");Click("Admin Logs");CloseDetail();Answer("history",HistoryRow(uncertainId,"ok"));
-        Check(!popup.gameObject.activeSelf && session.ReviewAction=="xp","dismissed history cannot unlock writes");
-        Click("Admin Logs");Answer("history",HistoryRow(Guid.NewGuid(),"ok"));
-        Check(!Find("Review outcome #91") && session.ReviewAction=="xp","same action with unrelated UUID");
-        Click("My actions");Answer("history",HistoryRow(uncertainId,"prepared"));
-        Check(!Find("Review outcome #91") && session.ReviewAction=="xp","prepared audit is unresolved");
-        Click("My actions");Answer("history",HistoryRow(uncertainId,"ok"));
-        Click("Review outcome #91");Click("Cancel");
-        Check(session.ReviewAction=="xp" && !session.Busy,"cancel keeps review requirement");
-        Click("Review outcome #91");Click("Confirm");
-        Check(session.ReviewAction==null && session.Busy && Sent("|character 78 general"),"deliberate review refreshes profile");
-        Answer("character",online);
-        Check(!session.Busy && Encoding.UTF8.GetString(wire.ToArray()).Split(new[]{"|xp 78 1 Fixture"},StringSplitOptions.None).Length==2,"review never retries mutation");
+        Click("Server");Click("Check Status");
+        Check(Sent("|status "+uncertainId),"status uses original UUID");
+        Answer("status",Receipt(uncertainId,"unknown"));
+        Check(session.ReviewAction=="xp" && !session.Request("additem 78 1 1 Test"),"unknown retains write lock");
+        Click("Check Status");Answer("status",Receipt(uncertainId,"committed"));
+        Check(session.ReviewAction==null && !session.Busy,"committed clears stale inspection");
+        Check(Encoding.UTF8.GetString(wire.ToArray()).Split(new[]{" xp 78 1 Fixture"},StringSplitOptions.None).Length==2,"no duplicate XP");
         window.anchoredPosition=new Vector2(99999,-99999);Draw();
         var corners=new Vector3[4];window.GetWorldCorners(corners);
         Check(corners.All(c=>c.x>=0 && c.y>=0 && c.x<=Screen.width && c.y<=Screen.height),"screen clamp");
@@ -507,7 +526,20 @@ internal static class AdminChecks
         Click("Character");Check(!Find("Access Level") && Find("Database"),"access hidden on lower level");
         session.Receive(Reply(0,"permissions",State(0),"changed",Guid.Empty));
         Check(!panel.Visible,"permission notification closes window");
+        var chat=ChatManager.Instance;
+        var content=(RectTransform)typeof(ChatManager).GetField("_combatContent",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(chat);
+        var incident=Guid.NewGuid();
+        long size=wire.Length;
+        foreach(string outcome in new[]{"Skill removed successfully.","Correction pending.","Automatic correction failed.","Automatic correction could not be confirmed. Recovery required.","No correction reported."})
+        {
+            string notice="[Suspicious] Character Tester possessed unauthorized skill 97003. "+outcome+" ["+incident+"]";
+            dispatch.Invoke(connection,new object[]{Packet(25,"61|"+notice)});
+            var row=content.GetChild(content.childCount-1).GetComponent<TMP_Text>();
+            Check(!panel.Visible && !row.richText && row.text==notice,"private System Chat UUID "+outcome);
+        }
+        Check(wire.Length==size,"notifications never rebroadcast");
         connection.enabled=false;
+        Check(!content.GetComponentsInChildren<TMP_Text>().Any(t=>t.text.Contains(incident.ToString())),"private rows cleared at disconnect");
         Check(!session.Open && connection.Administration==null,"disconnect cleanup");
         Running=false;File.AppendAllText(Log,"PASS\n");
     }

@@ -9,6 +9,7 @@ static class PhaseNineRunner
 {
     const string Root = "Builds/Catalog/", Index = "CatalogRun";
     static readonly string[] Keys={"QuestInventoryChecks","EngineeringChecks","OwnedChecks","PresentationChecks","TrainingChecks","CatalogChecks","Aetheia.MovementReplay","MonsterSync","ReplayPotion","ProgressionChecks","VisibilityChecks","CombatChecks","EffectsChecks"};
+    static readonly string[] Defence={"QuestInventoryChecks","TrainingChecks"};
     static PhaseNineRunner() => EditorApplication.update+=Tick;
     static void Tick()
     {
@@ -25,7 +26,8 @@ static class PhaseNineRunner
             EntryChecks.Run();
             i=0;
         }
-        if(i==Keys.Length || i>0 && File.Exists(Root+"only"))
+        var suites=File.Exists(Root+"defence")?Defence:Keys;
+        if(i==suites.Length || i>0 && File.Exists(Root+"only"))
         {
             SessionState.EraseInt(Index);
             File.WriteAllText(Root+"done","done");
@@ -34,8 +36,8 @@ static class PhaseNineRunner
         }
         if(SceneManager.GetActiveScene().path!="Assets/_Recovery/0.unity")return;
         SessionState.SetInt(Index,i+1);
-        SessionState.SetBool(Keys[i],true);
-        File.AppendAllText(Root+"stages.txt",Keys[i]+"\n");
+        SessionState.SetBool(suites[i],true);
+        File.AppendAllText(Root+"stages.txt",suites[i]+"\n");
         EditorApplication.EnterPlaymode();
     }
 }

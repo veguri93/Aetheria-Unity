@@ -115,7 +115,7 @@ public sealed partial class AdminPanel : MonoBehaviour
             int id=ID;
             General(id,d=>{
                 if(!Selected || ID!=id)return;
-                bool changed=Online!=Flag(d,"online") || Who!=d.GetProperty("content").Text("name") || Access!=N(d.GetProperty("content"),"access");
+                bool changed=N(Profile,"classId")!=N(d.GetProperty("content"),"classId") || Online!=Flag(d,"online") || Who!=d.GetProperty("content").Text("name") || Access!=N(d.GetProperty("content"),"access");
                 character=d;if(changed)Operation("Inspect");
             });
         }
@@ -279,8 +279,8 @@ public sealed partial class AdminPanel : MonoBehaviour
         if(tab==3)
         {
             Add("announce","Announce",()=>Show("Announcement","Announce"));OnlineList();
-            string logs=new[]{"history","lowerlogs","logs"}.FirstOrDefault(session.Can);
-            if(logs!=null)Add(logs,"Admin Logs",()=>{Show("History","Admin Logs");History(logs);});
+            if(session.Operation!=Guid.Empty && session.ReviewAction!=null)
+                Add("status","Check Status",()=>Request("status "+session.Operation));
         }
         float bottom=59+27*Mathf.Max(1,(count+2)/3);
         if(count==0)Label(window,"No available actions",10,59,310,23,12,Muted,true);

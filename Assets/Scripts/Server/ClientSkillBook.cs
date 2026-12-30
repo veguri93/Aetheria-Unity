@@ -34,6 +34,7 @@ public static class ClientSkillBook
             }
         }
 
+        SkillToggleTracker.ReconcileOwnership();
         Changed?.Invoke();
     }
 

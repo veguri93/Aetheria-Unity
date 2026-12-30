@@ -184,6 +184,13 @@ public class ChatManager : MonoBehaviour
         row.color = CombatColor(type);
     }
 
+    readonly System.Collections.Generic.List<TMP_Text> incidents=new();
+    internal void ClearIncidents()
+    {
+        foreach(var row in incidents)
+            if(row){row.gameObject.SetActive(false);Destroy(row.gameObject);}
+        incidents.Clear();
+    }
     public void AddCombatMessage(
         GameMessageType type,
         string message,
@@ -205,6 +212,8 @@ public class ChatManager : MonoBehaviour
 
         if (systemMessageId is 9 or 10 or 47 or 61 && type == GameMessageType.System) newMessage.richText = false;
         newMessage.text = message;
+        if(type==GameMessageType.System && systemMessageId==61 && message.StartsWith("[Suspicious] ",System.StringComparison.Ordinal))
+            incidents.Add(newMessage);
 
         switch (type)
         {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using System.Text.Json;
 using UnityEngine;
 
@@ -56,9 +57,7 @@ internal sealed class AdminSession
         ["permban"]="PermanentBan",
         ["unban"]="Unban",
         ["announce"]="Announcement",
-        ["history"]="OwnHistory",
-        ["lowerlogs"]="LowerHistory",
-        ["logs"]="AllHistory",
+        ["status"]="OpenAdmin",
         ["access"]="ChangeAdminLevel",
     };
     internal static string Role(int level)=>level switch {1=>"Game Master",2=>"Senior Game Master",3=>"Administrator",_=>"Player"};
@@ -78,7 +77,9 @@ internal sealed class AdminSession
     long sequence;
     string pending;
     double deadline;
-    bool disposed;
+    bool disposed,authorityKnown;
+    string lastChatWrite;
+    double lastChatTime;
     Action<JsonElement> completed;
     readonly Func<double> clock;
     internal AdminSession(Action<long,string> send,Action<string> chat,Func<double> clock=null)
@@ -104,7 +105,7 @@ internal sealed class AdminSession
     }
     void Clear()
     {
-        Level=0;God=Hidden=FreeMp=false;allowed.Clear();Close();
+        authorityKnown=true;Level=0;God=Hidden=FreeMp=false;allowed.Clear();Close();
     }
     internal void Tell(string text)
     {
@@ -112,47 +113,86 @@ internal sealed class AdminSession
     }
     string confirmation;
     bool mutation,detached;
-    // The audit's seq is a database cursor. The wire sequence is in details and restarts per session.
-    string uncertain;
-    long uncertainSeq,anchorCursor;
-    Guid uncertainId,anchor,prior;
+    // Single write-ahead marker per acting character. No command arguments or replay.
+    string marker,uncertain;
+    Guid operation,query;
+    internal Guid Operation=>operation;
     internal string ReviewAction=>uncertain;
-    void Hold(Guid id)
+    internal static bool Durable(string key)=>key is "additem" or "removeitem" or "level" or
+        "xp" or "sp" or "setxp" or "setsp" or "class" or "gender" or "rename" or "grantskill" or
+        "removeskill" or "access" or "mute" or "unmute" or "ban" or "permban" or "unban";
+    internal void BindRecovery(string directory,int character)
     {
-        uncertain=pending;uncertainSeq=sequence;uncertainId=id;anchor=prior;anchorCursor=0;
+        OwnerId=character;
+        marker=Path.Combine(directory,"gm-"+character+".pending");
+        try
+        {
+            if(character<=0)throw new InvalidDataException();
+            Directory.CreateDirectory(directory);
+            var parts=File.ReadAllText(marker).Split(' ');
+            if(parts.Length!=2 || !Durable(parts[0]) || !Guid.TryParseExact(parts[1],"D",out var id) || id==Guid.Empty)
+                throw new InvalidDataException();
+            uncertain=parts[0];operation=id;
+        }
+        catch(FileNotFoundException){}
+        catch(Exception){uncertain="recovery storage unavailable";}
     }
-    internal void ObserveHistory(JsonElement rows)
+    bool Reserve(string key,Guid id)
     {
-        if(uncertain==null || anchor==Guid.Empty)return;
-        foreach(var row in rows.EnumerateArray())
-            if(Guid.TryParse(row.Text("request"),out var id) && id==anchor)
-                anchorCursor=row.GetProperty("seq").GetInt64();
+        if(marker!=null)
+        {
+            try
+            {
+                using var stream=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+                var bytes=System.Text.Encoding.ASCII.GetBytes(key+" "+id);
+                stream.Write(bytes,0,bytes.Length);stream.Flush(true);
+            }
+            catch(Exception){Tell("Cannot reserve operation. Check recovery storage. Nothing sent.");return false;}
+        }
+        operation=id;return true;
     }
-    internal bool Reviewable(JsonElement row)
+    bool Release(string key)
     {
-        if(!Open || Busy || uncertain==null || !Can("history") || OwnerId<=0 ||
-           row.GetProperty("character").GetInt32()!=OwnerId || row.Text("action")!=uncertain ||
-           !Guid.TryParse(row.Text("request"),out var id) || id==Guid.Empty)return false;
-        string result=row.Text("result");
-        // Only final decisions from the existing handlers can release the gate. A partial
-        // spawn is final for the listed IDs, and still requires explicit review.
-        if(result is not ("ok" or "partial" or "arguments" or "busy" or "capacity" or "class" or
-            "class-level" or "coordinates" or "dead" or "denied" or "destination" or "duplicate" or
-            "duration" or "equipment" or "gender" or "hierarchy" or "invalid-level" or "invalid-target" or
-            "inventory" or "item" or "last-admin" or "load-failed" or "name" or "name-used" or
-            "not-dead" or "not-despawned" or "not-found" or "not-monster" or "offline" or
-            "online-or-recovering" or "prerequisite" or "protected" or "quantity" or "range" or
-            "select-npc" or "skill" or "skill-incompatible" or "smaller-batch" or "stale" or
-            "territory" or "unchanged" or "unequip-first" or "unsupported"))return false;
-        if(uncertainId!=Guid.Empty)return id==uncertainId;
-        return anchorCursor>0 && row.GetProperty("seq").GetInt64()>anchorCursor &&
-            row.Text("details").StartsWith("seq="+uncertainSeq.ToString(CultureInfo.InvariantCulture)+" ",StringComparison.Ordinal);
+        if(operation!=Guid.Empty && marker!=null)
+        {
+            try
+            {
+                if(File.ReadAllText(marker)!=key+" "+operation)throw new InvalidDataException();
+                File.Delete(marker);
+            }
+            catch(Exception){uncertain=key;Tell("Recovery marker unavailable. Changes blocked.");return false;}
+        }
+        operation=Guid.Empty;uncertain=null;return true;
     }
-    internal bool Acknowledge(JsonElement row)
+    internal string RecoveryHint=>operation==Guid.Empty?"Owner review required. Do not repeat.":
+        "Check //status "+operation+". Do not repeat.";
+    void Resolve(JsonElement data)
     {
-        if(!Reviewable(row))return false;
-        uncertain=null;
-        Tell("Reviewed "+row.Text("action")+" / "+row.Text("result")+". No action repeated.");
+        if(!Guid.TryParseExact(data.Text("operation"),"D",out var id) || id!=query || id==Guid.Empty)
+        {Tell("Status mismatch. Outcome unresolved.");return;}
+        bool committed=data.Text("state")=="committed";
+        if(committed && operation==id && uncertain!=null && Release(uncertain))ResetView?.Invoke();
+        Tell("Operation "+id+(committed?" committed. Refresh affected state.":" unresolved. Do not repeat."));
+    }
+    internal bool Chat(string text)
+    {
+        var parts=text.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        if(parts.Length==0)return false;
+        string key=parts[0].ToLowerInvariant();
+        if(!Contract.ContainsKey(key) && key is not ("help" or "remove"))
+        {Tell("Unknown administration command.");return true;}
+        parts[0]=key;
+        string line=string.Join(" ",parts);
+        if(Busy || uncertain!=null && ChangesState(line)){Tell(Busy?"Waiting for server.":RecoveryHint);return true;}
+        if(!Durable(key) && key!="status")return false;
+        // Typed writes now travel over 155. Keep the chat route's rapid replay protection.
+        if(key is "additem" or "removeitem" or "xp" or "sp")
+        {
+            if(string.Equals(lastChatWrite,line,StringComparison.OrdinalIgnoreCase) && clock()-lastChatTime<2)
+            {Tell("Duplicate submission blocked.");return true;}
+            if(Request(line,fromChat:true)){lastChatWrite=line;lastChatTime=clock();}
+        }
+        else Request(line,fromChat:true);
         return true;
     }
     static bool ChangesState(string line)
@@ -160,23 +200,29 @@ internal sealed class AdminSession
         string key=line.Split(' ')[0];
         if(key=="teleport" && (line.StartsWith("teleport list ") || line.StartsWith("teleport categories ") ||
            line.StartsWith("teleport territories ") || line.StartsWith("teleport info ")))return false;
-        return key is not ("admin" or "coords" or "directory" or "character" or "inspect" or "record" or "npc" or "online" or "npcs" or "history" or "logs" or "lowerlogs" or "inventory" or "equipment" or "skills" or "warehouse" or "quests");
+        return key is not ("admin" or "coords" or "directory" or "character" or "inspect" or "record" or "npc" or "online" or "npcs" or "status" or "inventory" or "equipment" or "skills" or "warehouse" or "quests");
     }
-    internal bool Request(string line,Action<JsonElement> onOk=null,string success=null)
+    internal bool Request(string line,Action<JsonElement> onOk=null,string success=null,bool fromChat=false)
     {
         if(disposed || Busy || string.IsNullOrEmpty(line))return false;
         string key=line?.Split(' ')[0];
-        if(!Valid(line) || !Contract.ContainsKey(key) || (line!="admin" && (!Open || !Can(key))))
+        if(!Valid(line) || !Contract.ContainsKey(key) || (line!="admin" && (!fromChat && !Open || (!fromChat || authorityKnown) && !Can(key))))
         { Tell("Action unavailable or invalid input.");return false; }
         if(uncertain!=null && ChangesState(line))
-        {Tell("Uncertain outcome. Read My actions in Admin Logs before retrying.");return false;}
+        {Tell(RecoveryHint);return false;}
         double now=clock();
         while(times.Count>0 && times.Peek()<=now-10) times.Dequeue();
         if(times.Count>=30){Tell("Too many requests. Wait a few seconds.");return false;}
-        string payload="1|"+(++sequence).ToString(CultureInfo.InvariantCulture)+"|"+line;
-        if(payload.Length>256){Tell("Shorten the command.");return false;}
-        times.Enqueue(now);
-        mutation=ChangesState(line);confirmation=success;detached=false;prior=LastId;
+        if(key=="status" && (!line.StartsWith("status ",StringComparison.Ordinal) ||
+            !Guid.TryParseExact(line.Substring(7),"D",out query) || query==Guid.Empty))
+        {Tell("Use //status <operation-UUID>.");return false;}
+        var id=Durable(key)?Guid.NewGuid():Guid.Empty;
+        string command=id==Guid.Empty?line:"once "+id+" "+line;
+        string payload="1|"+(sequence+1).ToString(CultureInfo.InvariantCulture)+"|"+command;
+        if(command.Length>240 || payload.Length>256){Tell("Shorten the command.");return false;}
+        if(id!=Guid.Empty && !Reserve(key,id))return false;
+        sequence++;times.Enqueue(now);
+        mutation=ChangesState(line);confirmation=success;detached=fromChat;
         pending=key;completed=onOk;deadline=now+14;
         Status="Waiting for "+Contract[key]+"…";
         Changed?.Invoke();
@@ -188,10 +234,10 @@ internal sealed class AdminSession
     internal void Fail(long seq)
     {
         if(disposed || !Busy || seq!=sequence)return;
-        var key=pending;if(mutation)Hold(Guid.Empty);
+        var key=pending;if(mutation)uncertain=key;
         pending=null;completed=null;
-        Clear();
-        Tell(key=="admin"?"Administration unavailable or timed out.":"No confirmation. Check history and current state before retrying.");
+        if(mutation || key=="status")Close();else Clear();
+        Tell(key=="admin"?"Administration unavailable or timed out.":"No confirmation. "+(uncertain==null?"Request timed out.":RecoveryHint));
     }
     static void Check(bool value){if(!value) throw new FormatException();}
     static void Unique(JsonElement data)
@@ -218,7 +264,7 @@ internal sealed class AdminSession
         bool god=data.GetProperty("invulnerable").GetBoolean(),hidden=data.GetProperty("invisible").GetBoolean(),
              free=data.GetProperty("unlimitedMp").GetBoolean();
         bool reset=Level!=level || !allowed.SetEquals(next) ;
-        Level=level;allowed=next;God=god && Can("invul");Hidden=hidden && Can("invisible");FreeMp=free && Can("mp");
+        authorityKnown=true;Level=level;allowed=next;God=god && Can("invul");Hidden=hidden && Can("invisible");FreeMp=free && Can("mp");
         if(reset)
         {
             completed=null;
@@ -232,7 +278,6 @@ internal sealed class AdminSession
     {
         if(disposed || bytes==null || bytes.Length is 0 or >16384)return;
         string resolving=null;
-        Guid resolvingId=Guid.Empty;
         try
         {
             using var doc=JsonDocument.Parse(bytes,new JsonDocumentOptions{MaxDepth=16});
@@ -244,7 +289,7 @@ internal sealed class AdminSession
             Check(!string.IsNullOrEmpty(code) && code.Length<=64 && code.All(c=>char.IsLetterOrDigit(c)||c=='-'));
             root.TryGetProperty("data",out var data);
             bool push=seq==0 && action=="permissions" && code=="changed" && id==Guid.Empty;
-            bool chatOpen=seq==0 && action=="admin" && code=="ok" && id!=Guid.Empty;
+            if(!push && seq<=0)return;
             if(push)
             {
                 State(data);
@@ -252,43 +297,45 @@ internal sealed class AdminSession
                 else {Status="GM state synchronized.";Changed?.Invoke();}
                 return;
             }
-            // A late reply can identify an audit row, never complete a newer request.
-            if(uncertain!=null && seq==uncertainSeq && action==uncertain && id!=Guid.Empty && !replies.Contains(id))
-            {if(uncertainId==Guid.Empty)uncertainId=id;Changed?.Invoke();return;}
-            if(!chatOpen && (!Busy || seq!=sequence || (action!=pending && !(action=="invalid" && code!="ok"))))return;
+            if((!Busy || seq!=sequence || (action!=pending && !(action=="invalid" && code!="ok"))))return;
             if(id==Guid.Empty && code!="unavailable")return;
+            if(mutation && operation!=Guid.Empty && id!=operation)return;
             if(id!=Guid.Empty)
             {
                 if(!replies.Add(id))return;
                 recent.Enqueue(id);if(recent.Count>128)replies.Remove(recent.Dequeue());
                 LastId=id;
             }
-            var callback=chatOpen?null:completed;
-            bool announce=!chatOpen && mutation;
+            var callback=completed;
+            bool announce=mutation;
             bool background=announce && (detached || !Open || !Can(action));
             if(announce)
             {
-                resolving=pending;resolvingId=id;
-                if(code is "unconfirmed" or "duplicate" or "partial" or "too-large")Hold(id);
+                resolving=pending;
+                if(code is "unconfirmed" or "duplicate" or "partial" or "too-large")uncertain=pending;
+                else Release(pending);
             }
-            if(!chatOpen){pending=null;completed=null;}
+            pending=null;completed=null;
+            if(action=="status" && code=="ok"){Resolve(data);return;}
             if(code!="ok")
             {
-                if(action=="admin" || code is "denied" or "unconfirmed")Clear();
-                if(!background)Rejected?.Invoke(action,code);
+                if(action=="admin" || code=="denied")Clear();
+                else if(code=="unconfirmed")Close();
+                if(!background || code=="skill-unverified" && Open && Can(action))Rejected?.Invoke(action,code);
                 string details=data.ValueKind==JsonValueKind.Number?" #"+data:
                     code=="partial" && data.ValueKind==JsonValueKind.Array?" Created IDs "+data:"";
-                Tell(Error(code)+details);return;
+                Tell(Error(code)+details+(uncertain!=null?" "+RecoveryHint:""));return;
             }
             if(background)
             {
+                if(Open && Durable(action))ResetView?.Invoke();
                 Tell(confirmation??(Contract[action]+" confirmed."));
                 return;
             }
             if(action=="admin" || action is "invul" or "invisible" or "mp" && Open && Can(action))
             {
                 State(data);
-                if(action=="admin")Open=Can("admin");
+                if(action=="admin"){Open=Can("admin");if(Open && uncertain!=null)Tell(RecoveryHint);}
             }
             if(!Open || !Can(action)){Changed?.Invoke();return;}
             Status=action=="admin"?"Permissions verified.":System.Text.RegularExpressions.Regex.Replace(Contract[action],"([a-z])([A-Z])","$1 $2")+" confirmed.";
@@ -303,8 +350,8 @@ internal sealed class AdminSession
         }
         catch(Exception e) when(e is JsonException or FormatException or InvalidOperationException or KeyNotFoundException or ArgumentException or OverflowException)
         {
-            if(Busy && mutation)Hold(Guid.Empty);
-            else if(resolving!=null){pending=resolving;Hold(resolvingId);}
+            if(Busy && mutation)uncertain=pending;
+            else if(resolving!=null && operation!=Guid.Empty)uncertain=resolving;
             pending=null;completed=null;Clear();Tell("Invalid administration response. Verify the outcome before retrying.");
         }
     }
@@ -316,8 +363,9 @@ internal sealed class AdminSession
         "offline"=>"Character is offline or unavailable. Use the offline ID.",
         "stale" or "not-found" or "invalid-target" or "select-npc"=>"Target unavailable. Select it again.",
         "arguments" or "coordinates" or "range" or "duration"=>"Check the values and reason.",
-        "partial" or "unconfirmed" or "duplicate"=>"Outcome uncertain ("+code+"). Check history before retrying.",
+        "partial" or "unconfirmed" or "duplicate"=>"Outcome uncertain ("+code+"). Do not repeat.",
         "unavailable"=>"Requested data or operation unavailable.", "too-large"=>"Result too large for the server response.",
+        "skill-unverified"=>"Skill eligibility could not be verified. Class change deferred for server review. Inspect skills again.",
         "skill-incompatible"=>"Incompatible learned skill.", "prerequisite"=>"Missing prerequisite or dependent skill.",
         "class-level"=>"Level incompatible with class.", "unequip-first"=>"Unequip this item first.",
         "protected"=>"Item protected or quantity unavailable.", "capacity"=>"Insufficient inventory capacity.",

@@ -21,6 +21,13 @@ public static class SystemMessagePacketHandler
             return;
         }
 
+        // Private, already formatted text. Do not substitute tokens or reformat it as potion feedback.
+        if(messageId==61 && parts.Length==2 && parts[1].StartsWith("[Suspicious] ",System.StringComparison.Ordinal))
+        {
+            if(ChatManager.Instance)ChatManager.Instance.AddCombatMessage(GameMessageType.System,parts[1],61);
+            return;
+        }
+
         // The heal handler sends 18 after the same applied gain in 147.
         if (messageId==18 && CombatSession.Current!=null) return;
         // Current server duplicates PvP losses (3, 19) and basic misses (56).

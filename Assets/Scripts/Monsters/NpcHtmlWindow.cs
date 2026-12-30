@@ -293,6 +293,10 @@ public class NpcHtmlWindow : MonoBehaviour
             Status("No response. Close this window and speak to the NPC again.");
         }
     }
+    internal void InvalidateTrainer()
+    {
+        if(_offers!=null || _allowed?.Any(x=>x.StartsWith("learnskill ",StringComparison.Ordinal))==true)Hide();
+    }
     public void Hide()
     {
         WarehouseWindow.CancelOpening(_npcObjectId);

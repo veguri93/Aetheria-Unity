@@ -30,19 +30,24 @@ public class GameServerConnection : MonoBehaviour
         Administration?.Tick(Time.realtimeSinceStartupAsDouble);
     }
 
-    private void OpenAdministration()
+    private void OpenAdministration(string command=null)
     {
         if(!secure) { AdminText("Administration requires secure world entry.");return; }
         if(Administration==null)
         {
             var owner=channel;
             var session=new AdminSession((seq,line)=>SendAdministration(owner,seq,line),AdminText);
-            session.OwnerId=adminOwnerId;
+            string directory=Application.persistentDataPath;
+#if UNITY_EDITOR
+            if(AdminChecks.Running)directory=AdminChecks.RecoveryDirectory;
+#endif
+            session.BindRecovery(directory,adminOwnerId);
             Administration=session;
             adminPanel=gameObject.AddComponent<AdminPanel>();
             adminPanel.Bind(session);
         }
-        Administration.Toggle();
+        if(command==null)Administration.Toggle();
+        else Administration.Chat(command);
     }
     private static void AdminText(string text)=>ChatManager.Instance?.AddCombatMessage(GameMessageType.System,text,61);
     private async void SendAdministration(GameplayChannel owner,long seq,string payload)
@@ -60,6 +65,7 @@ public class GameServerConnection : MonoBehaviour
     internal PublicMetadata ItemCatalog => Views != null ? Views.Metadata : legacyMetadata;
     private void ReleaseViews()
     {
+        if(ChatManager.Instance)ChatManager.Instance.ClearIncidents();
         adminOwnerId=0;
         Administration?.Dispose();
         Administration=null;
@@ -311,13 +317,21 @@ public class GameServerConnection : MonoBehaviour
         if(Combat!=null && packet.Type is 52 or 53 or 54 or 55 or 127) return;
         if (Training!=null && (route==EntryCapabilities.Route.Training || packet.Type is 36 or 40))
         {
+            long previous=Training.Revision;
             Training.Receive(packet);
+            if(previous>0 && Training.Revision!=previous && adminPanel)adminPanel.OwnerChanged();
             return;
         }
         if (route == EntryCapabilities.Route.View)
         {
             if (Views == null) throw new InvalidDataException("Missing character view session.");
+            var previousClass=Views.Owner?.ClassId;
             Views.Receive(packet);
+            if(previousClass.HasValue && previousClass!=Views.Owner?.ClassId)
+            {
+                if(NpcHtmlWindow.Instance)NpcHtmlWindow.Instance.InvalidateTrainer();
+                if(adminPanel)adminPanel.OwnerChanged();
+            }
             return;
         }
         if (route == EntryCapabilities.Route.SkillPoints)
@@ -400,6 +414,18 @@ public class GameServerConnection : MonoBehaviour
             {
                 OpenAdministration();
                 return;
+            }
+            string text=message.Trim();
+            if(text.StartsWith("//",StringComparison.Ordinal))
+            {
+                string command=text.Substring(2).Trim();
+                string key=command.Split(' ')[0].ToLowerInvariant();
+                if(key=="help"){OpenAdministration();return;}
+                if(!AdminSession.Contract.ContainsKey(key) && key!="remove")
+                {AdminText("Unknown administration command.");return;}
+                if(key=="status" || AdminSession.Durable(key))
+                {OpenAdministration(command);return;}
+                if(Administration!=null && Administration.Chat(command))return;
             }
             string data =
                 type.ToString() + "|Local|" + message.Trim();

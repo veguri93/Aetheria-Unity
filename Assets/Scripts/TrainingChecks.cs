@@ -271,6 +271,17 @@ static class TrainingChecks
         Send(36,bar.Replace("96002","96003").Replace("0,4,","0,9,"));
         Send(143,"1|7|350|0|1|"+learned.Replace("B,0,4,","B,0,9,"));
         Check(session.Allows(9,96003) && !session.Allows(4,96003),"bar-only edit without 40");
+        SkillToggleTracker.SetActive(96003,true);SkillToggleTracker.SetActive(10203,true);
+        Send(37,"10203|8000");
+        Send(40,"10100|10203|10000|10002");Send(36,"0,5,2,1001;0,6,1,10203");
+        Check(!session.Ready && ClientSkillBook.HasSkill(96003),"correction staged pending ownership");
+        Send(143,"1|8|350|0|1|"+baseBook.Replace("1,12,0","1,12,7500")+";S,10000,10000,1,9,0;S,10002,10002,1,10,0;B,0,6,10203,10203,10203");
+        Check(!ClientSkillBook.HasSkill(96003) && !actor.CanRequestSkill(96003,out _) && !session.Skills.ContainsKey(96002),"corrected ranks unavailable");
+        Check(!session.Bindings.ContainsKey(9) && shortcuts.GetSkillId(9)!=96003,"removed shortcut cleared");
+        Check(ClientSkillBook.HasSkill(10000) && ClientSkillBook.HasSkill(10002) && ClientSkillBook.HasSkill(10100),"inherited and new automatic skills");
+        Check(session.Allows(6,10203) && shortcuts.GetSkillId(6)==10203,"equipment grant survives");
+        Check(!SkillToggleTracker.IsActive(96003) && SkillToggleTracker.IsActive(10203),"only removed toggle cleared");
+        Check(SkillReuseTracker.TryGetReuse(10203,out var left,out var full) && left<=7.5f && full==8f,"unrelated reuse retained");
         c.enabled=false;
         Check(c.Training==null&&!ClientSkillBook.HasSkill(96003)&&!SkillReuseTracker.TryGetReuse(96003,out _,out _),"disconnect cleanup");
         c.enabled=true;wire=Login();

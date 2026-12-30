@@ -76,8 +76,26 @@ public sealed partial class AdminPanel
         inputs.Remove("reason");inputs.Remove("quantity");inputs.Remove("rename");inputs.Remove("ownedSkill");
         ClearPage();
     }
+    internal void OwnerChanged()
+    {
+        if(!session.Open || !Selected || ID!=session.OwnerId || section!="Character")return;
+        if(session.Busy){Invalidate();Dismiss();return;}
+        int id=ID;
+        string next=tool=="Skills"?"Skills":"Inspect";
+        Show("Character","Inspect");resume=next;Choose(id);
+    }
     void Rejected(string action,string code)
     {
+        if(code=="skill-unverified")
+        {
+            int id=Selected?ID:0;
+            Invalidate();
+            if(id>0 && session.Open && session.Can("character"))
+            {
+                Show("Character","Inspect");resume=session.Can("skills")?"Skills":"Inspect";Choose(id);
+            }
+            return;
+        }
         if(action is "npc" or "respawn" or "kill" or "delete")npc=default;
         if(code is "stale" or "not-found" or "offline" or "online-or-recovering" or "busy" or "hierarchy")
         {
