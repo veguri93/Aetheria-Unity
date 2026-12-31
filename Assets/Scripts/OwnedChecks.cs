@@ -107,12 +107,12 @@ static class OwnedChecks
         var rejected=new GameplayChannel(bad,bad);
         Bad(()=>rejected.EnterAsync(rejected.Reader.ReadPacketAsync(),default,caps).GetAwaiter().GetResult(),"bad entry unit");
         Check(!rejected.Open && c.Units==null,"no partial installation");
-        string raw=File.ReadAllText(D+"public.json");
+        string raw=File.ReadAllText("Tests/PermanentMetadata.json");
         using var doc=System.Text.Json.JsonDocument.Parse(raw);
         string sample=doc.RootElement.GetProperty("skills")[0].GetRawText();
-        string Rank(int id,string targets,bool include=true)=>sample.Replace("10000",id.ToString())
+        string Rank(int id,string targets,bool include=true)=>sample.Replace("10204",id.ToString())
             .Replace("\"area\":null","\"area\":{\"shape\":\"Single\",\"targets\":\""+targets+"\",\"radius\":0,\"angle\":0,\"maxTargets\":1,\"includeOwned\":"+(include?"true":"false")+"}");
-        string deploy=Rank(97001,"Allies",false).Replace("\"One\"","\"Self\"").Replace("\"name\":\"Buff\"","\"name\":\"Summon\"");
+        string deploy=Rank(97001,"Allies",false).Replace("\"One\"","\"Self\"").Replace("\"name\":\"Debuff\"","\"name\":\"Summon\"");
         var bytes=Encoding.UTF8.GetBytes(raw.Replace(sample,string.Join(",",sample,deploy,Rank(97002,"Allies"),
             Rank(97003,"Enemies").Replace("\"Buff\"","\"Damage\""),Rank(97004,"Monsters"),Rank(97005,"Allies",false))));
         using var sha=System.Security.Cryptography.SHA256.Create();

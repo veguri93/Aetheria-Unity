@@ -109,7 +109,7 @@ internal static class SecureCharacterClient
 
     internal static Task SendCreationAsync(Stream stream, CharacterDraft draft, CancellationToken token, CharacterCatalog catalog = null)
     {
-        if (!CharacterDraft.ValidName(draft.Name) || !(catalog ?? CharacterCatalog.Legacy).Allows(draft.Race, draft.Gender, draft.ClassId))
+        if (!CharacterDraft.ValidName(draft.Name) || catalog == null || !catalog.Allows(draft.Race, draft.Gender, draft.ClassId))
             throw new ArgumentException("Invalid character creation request.");
         byte[] name = Utf8.GetBytes(draft.Name);
         using var buffer = new MemoryStream();

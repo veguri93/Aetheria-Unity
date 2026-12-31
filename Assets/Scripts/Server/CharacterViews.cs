@@ -83,10 +83,11 @@ internal sealed class CharacterViews
             Require(f.Length == (local ? 14 : 12) && f[1] == (local ? "owner" : "observer"));
             Version = Revision(f[3]);
             Catalog = f[4];
-            Require(Catalog is "legacy" or "permanent");
+            Require(Catalog == "permanent");
             Race = Number(f[5],-1,255);
             Gender = Number(f[6],-1,1);
             ClassId = Number(f[7]);
+            Require(ClassId >= 1000);
             Level = Number(f[8],1,99);
             Key = f[9];
             Require(Key == (Race < 0 || Gender < 0 ? "-" : BodyRegistry.Key(Race,Gender)));
@@ -169,7 +170,10 @@ internal sealed class CharacterViews
             Require(next.Key == prior.Key && next.Catalog == prior.Catalog);
         }
         bool invalidate = next.Session == owner && Metadata != null &&
-            (Metadata.CharacterRevision != next.Digest || next.Catalog != "legacy");
+            (Metadata.CharacterRevision != next.Digest || next.Catalog != Metadata.Active.Id);
+        if (!invalidate && Metadata != null)
+            Require(Metadata.Active.Classes.TryGetValue(next.ClassId, out var job) &&
+                job.Race == next.Race && job.Minimum <= next.Level);
         if (invalidate) Metadata = null;
         actors[next.Session] = next;
         if (next.Session == owner)

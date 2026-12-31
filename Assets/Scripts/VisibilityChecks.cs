@@ -72,7 +72,7 @@ static class VisibilityChecks
         var items=inv.ItemVisuals;
         var skills=Field<SkillDatabase>(window,"skillDatabase");
         // Replay the original 255-item catalog with its 14 visual bindings in isolation.
-        using var baseline=System.Text.Json.JsonDocument.Parse(File.ReadAllBytes("Builds/Catalog/public.json"));
+        using var baseline=System.Text.Json.JsonDocument.Parse(File.ReadAllBytes("Tests/PermanentMetadata.json"));
         var legacy=ScriptableObject.CreateInstance<ItemVisualDatabase>();
         Field<System.Collections.Generic.List<ItemVisualAsset>>(legacy,"itemAssets").AddRange(
             Field<System.Collections.Generic.List<ItemVisualAsset>>(items,"itemAssets")
@@ -83,8 +83,12 @@ static class VisibilityChecks
         Check(missing.Length==241&&missing.All(id=>legacy.DisplayItem(id).ItemId==id&&legacy.DisplayItem(id).Icon==RegistryDisplay.Neutral),"all 241 unmapped item IDs");
         Check(unknown.Length==24&&unknown.All(id=>skills.DisplaySkill(id).IsUnresolved&&!skills.DisplaySkill(id).CanActivate&&skills.DisplaySkill(id).Icon),"all 24 unmapped skill IDs");
         Check(items.DisplayItem(1001).ItemName=="Iron Sword"&&items.DisplayItem(1001).Icon!=RegistryDisplay.Neutral,"known item metadata");
-        Check(skills.DisplaySkill(10007).DisplayName=="Aetherwell"&&skills.DisplaySkill(10201).DisplayName=="Fireball","known skill metadata");
-        Check(skills.DisplaySkill(10008).IsUnresolved,"archived ID cannot impersonate active skill");
+        Check(Enumerable.Range(10000,100).Append(10201).All(id=>skills.DisplaySkill(id).IsUnresolved),"free IDs never resolve old bindings");
+        var known=SkillClientData.FromMetadata(baseline.RootElement.GetProperty("skills")[0],items.DisplayItem(1001).Icon);
+        Check(known.SkillId==10204 && known.DisplayName=="Armor Break  Lv. 1","authoritative skill metadata");
+        Field<System.Collections.Generic.List<SkillClientData>>(skills,"skills").Add(known);
+        try
+        {
         var broken=ScriptableObject.CreateInstance<ItemVisualDatabase>();
         Field<System.Collections.Generic.List<ItemVisualAsset>>(broken,"itemAssets").Add(null);
         Check(broken.DisplayItem(501).Icon==RegistryDisplay.Neutral&&new ItemVisualDefinition().Icon==RegistryDisplay.Neutral,"broken reference and missing item icon");
@@ -110,30 +114,30 @@ static class VisibilityChecks
         Feed(24,"501,2004,11,None;503,1001,1,None");
         Check(Slots().Length==2&&Slot(501).Item.Quantity==11&&!ClientInventory.TryGetItem(502,out _)&&!chest.HasItem,"merge removal and equipment refresh");
         var bar=Find<SkillShortcutBarUI>();
-        Feed(36,"0,1,1,10200;0,2,2,2004;0,3,1,10201");
+        Feed(36,"0,1,1,10200;0,2,2,2004;0,3,1,10204");
         bool Ref(int slot,int id)=>bar.TryGetShortcut(slot,out var type,out var key)&&key==id;
-        Check(Ref(1,10200)&&Ref(2,2004)&&Ref(3,10201),"shortcut snapshot before skill book");
+        Check(Ref(1,10200)&&Ref(2,2004)&&Ref(3,10204),"shortcut snapshot before skill book");
         Check(bar.GetComponentsInChildren<SkillShortcutSlotUI>(true).Count(x=>x.ShortcutIcon==RegistryDisplay.Neutral)==2,"unresolved shortcut icons");
-        Feed(40,"10200|10201|10200|10000");
+        Feed(40,"10200|10204|10200|10205");
         SkillEntryUI[] Entries()=>window.GetComponentsInChildren<SkillEntryUI>(true).Where(x=>x.gameObject.activeSelf&&x.HasSkill).ToArray();
         Check(Entries().Length==3&&Entries().Single(x=>x.SkillId==10200).ShortcutIcon==RegistryDisplay.Neutral,"learned IDs visible without duplicates");
         var codex=window.GetComponent<SkillCodexPresentation>();
         codex.Select(skills.DisplaySkill(10200));
         Check(Field<TMP_Text>(codex,"skillName").text.Contains("10200")&&Field<TMP_Text>(codex,"metadata").text.Contains("UNAVAILABLE"),"no fabricated target");
         var actor=LocalPlayer.Instance.GetComponent<PlayerInteraction>();
-        Check(actor.CanRequestSkill(10201,out _)&&!actor.CanRequestSkill(10200,out _),"activation metadata required");
+        Check(actor.CanRequestSkill(10204,out _)&&!actor.CanRequestSkill(10200,out _),"activation metadata required");
         long before=io.Length;
         actor.ActivateShortcut(1);actor.ActivateShortcut(2);
         c.SendItemActionRequest(501,EquipmentSlot.Weapon);
         c.SendSkillUseRequest(10200,"Self",0,false);
         Check(io.Length==before,"no wire actions for unresolved shortcuts, direct cast or equipment drag");
-        c.SendSkillUseRequest(10201,"Monster",5,false);
+        c.SendSkillUseRequest(10204,"Monster",5,false);
         Check(io.Length>before&&BitConverter.ToUInt16(io.ToArray(),(int)before+2)==33,"known learned skill request");
         before=io.Length;c.SendItemActionRequest(503);
         Check(io.Length>before&&BitConverter.ToUInt16(io.ToArray(),(int)before+2)==21,"known item request");
         Feed(40,"10300");
-        Check(Entries().Length==1&&Entries()[0].SkillId==10300&&codex.SelectedSkillId==0&&!actor.CanRequestSkill(10201,out _),"replacement clears stale skill and selection");
-        Feed(40,"");Check(!Entries().Any()&&Ref(1,10200)&&Ref(3,10201),"empty skill snapshot retains shortcuts");
+        Check(Entries().Length==1&&Entries()[0].SkillId==10300&&codex.SelectedSkillId==0&&!actor.CanRequestSkill(10204,out _),"replacement clears stale skill and selection");
+        Feed(40,"");Check(!Entries().Any()&&Ref(1,10200)&&Ref(3,10204),"empty skill snapshot retains shortcuts");
         Feed(52,"10301|10000");Feed(54,"10302|10000");Feed(52,"10301|9000");
         var buffs=Find<BuffBarUI>();
         int Effects()=>Field<IDictionary>(buffs,"_activeBuffSlots").Count+Field<IDictionary>(buffs,"_activeNegativeSlots").Count;
@@ -158,8 +162,10 @@ static class VisibilityChecks
         c.enabled=false;
         Check(!ClientInventory.Items.Any()&&!ClientSkillBook.HasSkill(10200)&&!Ref(1,10200)&&Effects()==0,"disconnect clear");
         c.enabled=true;Login(74,"Luna");
-        Feed(40,"10000");Feed(24,"501,1001,1,None");
+        Feed(40,"10205");Feed(24,"501,1001,1,None");
         Check(Slot(501).Item.ItemId==1001&&!ClientSkillBook.HasSkill(10200)&&Ref(1,10200)==false,"different character reuses object ID safely");
+        }
+        finally { Field<System.Collections.Generic.List<SkillClientData>>(skills,"skills").Remove(known); }
     }
 }
 #endif

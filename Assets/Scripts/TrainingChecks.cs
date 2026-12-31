@@ -108,10 +108,10 @@ static class TrainingChecks
         Bad(()=>pages.ReadOwnership(P(143,"1|3|0|1|2|S,21,21,1,9,0"),false),"mixed revision");
         pages.ReadOwnership(P(143,"1|2|0|1|2|S,21,21,1,9,0"),false);
         Check(pages.Skills.Count==21 && pages.Ready,"contiguous ownership");
-        var raw=File.ReadAllText(D+"public.json");
+        var raw=File.ReadAllText("Tests/PermanentMetadata.json");
         using var doc=System.Text.Json.JsonDocument.Parse(raw);
         string sample=doc.RootElement.GetProperty("skills")[0].GetRawText();
-        string rank1=sample.Replace("10000","96002").Replace("Stoneguard","Strike I").Replace("\"A2\"","\"A1\"");
+        string rank1=sample.Replace("10204","96002").Replace("Armor Break","Strike I").Replace("\"A2\"","\"A1\"");
         string rank2=rank1.Replace("\"id\":96002","\"id\":96003").Replace("\"skillLevel\":1","\"skillLevel\":2")
             .Replace("\"previousSkillId\":null","\"previousSkillId\":96002").Replace("Strike I","Strike II");
         var bytes=Encoding.UTF8.GetBytes(raw.Replace(sample,sample+","+rank1+","+rank2));
@@ -143,7 +143,7 @@ static class TrainingChecks
         Check(skills.DisplaySkill(96002).Description.Contains("Learned")&&skills.DisplaySkill(96002).Description.Contains("Physical"),"manual physical");
         Check(skills.DisplaySkill(10100).Description.Contains("Automatic")&&!actor.CanRequestSkill(10100,out _),"automatic passive");
         Check(skills.DisplaySkill(10203).Description.Contains("Temporary")&&actor.CanRequestSkill(10203,out _),"temporary toggle");
-        Check(skills.DisplaySkill(10000).Description.Contains("1200000 ms")&&skills.DisplaySkill(10000).Description.Contains("Magical"),"magical and duration");
+        Check(skills.DisplaySkill(10204).Description.Contains("30000 ms")&&skills.DisplaySkill(10204).Description.Contains("Magical"),"magical and duration");
         Check(skills.DisplaySkill(96002).Icon==RegistryDisplay.Neutral && !skills.DisplaySkill(999999).CanActivate,"missing icon or definition");
         Check(shortcuts.GetSkillId(4)==96002 && session.Bindings[4].Saved==96002,"saved concrete");
         Send(39,"10203|True"); Check(SkillToggleTracker.IsActive(10203),"toggle state");
@@ -239,9 +239,9 @@ static class TrainingChecks
         Check(!session.Allows(6,10203) && shortcuts.GetSkillId(6)==10203&&!actor.CanRequestSkill(10203,out _),"removed grant retained disabled");
         Send(40,"10100|10203|96003");Send(143,"1|4|350|0|1|"+updated);
         Check(session.Allows(6,10203)&&actor.CanRequestSkill(10203,out _),"grant restored without 36");
-        Send(40,"10100|10203|96003|10000");
-        Send(143,"1|5|350|0|1|S,10000,10000,1,10,0;"+updated);
-        Check(ClientSkillBook.HasSkill(10000)&&session.Skills[10000].Sources=="Automatic","class advancement snapshot");
+        Send(40,"10100|10203|96003|10204");
+        Send(143,"1|5|350|0|1|S,10204,10204,1,10,0;"+updated);
+        Check(ClientSkillBook.HasSkill(10204)&&session.Skills[10204].Sources=="Automatic","class advancement snapshot");
         var empty=Page(Key());
         Send(144,$"1|700|{empty}|350|0|1|");
         Check(Field<TMP_Text>(html,"_contentText").text.Contains("No available training"),"empty options");
@@ -259,26 +259,26 @@ static class TrainingChecks
             Check(!session.Pending && Field<TMP_Text>(html,"_contentText").text.Contains(TrainingSession.Reasons[reason])
                 && session.Revision==5 && PlayerProgressUI.Instance.SkillPoints==350,"result "+reason);
         }
-        var learn=Page(Key(),"learnskill 10001");
-        Send(144,$"1|700|{learn}|350|0|1|10001,10001,0,1,1,0,0,0,0,ready");
+        var learn=Page(Key(),"learnskill 10205");
+        Send(144,$"1|700|{learn}|350|0|1|10205,10205,0,1,1,0,0,0,0,ready");
         Match("Learn ").onClick.Invoke();Match("Confirm").onClick.Invoke();
-        Check(session.Pending && !ClientSkillBook.HasSkill(10001),"confirmed learning waits for ownership");
-        Send(40,"10100|10203|96003|10000|10001");
-        string learned="S,10000,10000,1,10,0;S,10001,10001,1,9,0;"+updated;
+        Check(session.Pending && !ClientSkillBook.HasSkill(10205),"confirmed learning waits for ownership");
+        Send(40,"10100|10203|96003|10204|10205");
+        string learned="S,10204,10204,1,10,0;S,10205,10205,1,9,0;"+updated;
         Send(143,"1|6|350|0|1|"+learned);
-        Send(145,$"1|700|{learn}|10001|learned|350");
-        Check(!session.Pending && ClientSkillBook.HasSkill(10001),"new learned skill");
+        Send(145,$"1|700|{learn}|10205|learned|350");
+        Check(!session.Pending && ClientSkillBook.HasSkill(10205),"new learned skill");
         Send(36,bar.Replace("96002","96003").Replace("0,4,","0,9,"));
         Send(143,"1|7|350|0|1|"+learned.Replace("B,0,4,","B,0,9,"));
         Check(session.Allows(9,96003) && !session.Allows(4,96003),"bar-only edit without 40");
         SkillToggleTracker.SetActive(96003,true);SkillToggleTracker.SetActive(10203,true);
         Send(37,"10203|8000");
-        Send(40,"10100|10203|10000|10002");Send(36,"0,5,2,1001;0,6,1,10203");
+        Send(40,"10100|10203|10204|10200");Send(36,"0,5,2,1001;0,6,1,10203");
         Check(!session.Ready && ClientSkillBook.HasSkill(96003),"correction staged pending ownership");
-        Send(143,"1|8|350|0|1|"+baseBook.Replace("1,12,0","1,12,7500")+";S,10000,10000,1,9,0;S,10002,10002,1,10,0;B,0,6,10203,10203,10203");
+        Send(143,"1|8|350|0|1|"+baseBook.Replace("1,12,0","1,12,7500")+";S,10204,10204,1,9,0;S,10200,10200,1,10,0;B,0,6,10203,10203,10203");
         Check(!ClientSkillBook.HasSkill(96003) && !actor.CanRequestSkill(96003,out _) && !session.Skills.ContainsKey(96002),"corrected ranks unavailable");
         Check(!session.Bindings.ContainsKey(9) && shortcuts.GetSkillId(9)!=96003,"removed shortcut cleared");
-        Check(ClientSkillBook.HasSkill(10000) && ClientSkillBook.HasSkill(10002) && ClientSkillBook.HasSkill(10100),"inherited and new automatic skills");
+        Check(ClientSkillBook.HasSkill(10204) && ClientSkillBook.HasSkill(10200) && ClientSkillBook.HasSkill(10100),"inherited and new automatic skills");
         Check(session.Allows(6,10203) && shortcuts.GetSkillId(6)==10203,"equipment grant survives");
         Check(!SkillToggleTracker.IsActive(96003) && SkillToggleTracker.IsActive(10203),"only removed toggle cleared");
         Check(SkillReuseTracker.TryGetReuse(10203,out var left,out var full) && left<=7.5f && full==8f,"unrelated reuse retained");
@@ -290,8 +290,8 @@ static class TrainingChecks
         var legacy=new MemoryStream();
         c.InstallSecure(new GameplayChannel(legacy,legacy),new System.Collections.Generic.List<ClientPacket>{
             P(7,"41|Drama||0|500|4|0"),P(115,"1|0|41|1|0|500|4|0")},new CharacterSummary{Name="Drama",Race="Human",Gender="Male"});
-        Send(40,"10201");Send(36,"0,4,1,10201");
-        Check(shortcuts.GetSkillId(4)==10201 && ClientSkillBook.HasSkill(10201),"legacy book and shortcuts");
+        Send(40,"10204");Send(36,"0,4,1,10204");
+        Check(shortcuts.GetSkillId(4)==10204 && ClientSkillBook.HasSkill(10204),"legacy book and shortcuts");
         var legacyPage=Page(Key());
         Match("Train").onClick.Invoke();Match("Confirm").onClick.Invoke();
         Check(Encoding.UTF8.GetString(legacy.ToArray()).Contains(legacyPage+"|"+Encode("learnskill 96003")),"legacy HTML 49");

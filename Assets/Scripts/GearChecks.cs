@@ -21,7 +21,7 @@ internal static class GearChecks
     static GameObject Model(CharacterEquipmentVisual visual,int id) =>
         (GameObject)typeof(CharacterEquipmentVisual).GetMethod("FindWeapon",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(visual,new object[]{id});
 
-    internal static void Run(PublicMetadata data,CharacterViews views,Action<ushort,string> send,string rating,CharacterEquipmentVisual remote)
+    internal static void Run(PublicMetadata data,PublicMetadata permanent,CharacterViews views,Action<ushort,string> send,string rating,CharacterEquipmentVisual remote)
     {
         count=0;
         File.WriteAllText(Log,"Phase 10 isolated gameplay\n");
@@ -67,20 +67,21 @@ internal static class GearChecks
         var movement=LocalPlayer.Instance.GetComponent<PlayerMovement>();
         for(int id=1001;id<=1006;id++)
             Check(Model(local,id) && Model(remote,id),"authored sockets "+id);
-        foreach(var start in data.Preview.Classes.Values.Where(c=>c.Parent==null))
+        Check(permanent.Active.Id=="permanent" && permanent.Active.Choices.Count==24,"active permanent equipment metadata");
+        foreach(var start in permanent.Active.Classes.Values.Where(c=>c.Parent==null))
         for(int gender=0;gender<=1;gender++)
         {
             var fields140=$"1|observer|99|1|permanent|{start.Race}|{gender}|{start.Id}|42|race/{start.Race}/gender/{gender}|0|0,0,0,0,0,1001,0,0,0,0,0,0,0,0";
             var identity=new CharacterViews.Identity(fields140.Split('|'),41);
-            Check(identity.Templates[5]==1001 && EquipmentDetails.Describe(data,data.Items[1001],identity.Level).Contains("Level met"),
+            Check(identity.Templates[5]==1001 && EquipmentDetails.Describe(permanent,permanent.Items[1001],identity.Level).Contains("Level met"),
                 $"universal gear presentation {start.Race}/{gender}/{start.Id}");
         }
         var templates=Enumerable.Range(3000,14).ToArray();
         var objects=Enumerable.Range(501,14).ToArray();
         templates[5]=1001;
         templates[9]=templates[8];
-        string Owner(int v,int mask=0)=>$"1|owner|41|{v}|legacy|0|0|1|42|race/0/gender/0|{mask}|{string.Join(",",templates)}|{string.Join(",",objects)}|{data.Revision}";
-        string Observer(int v,int mask=0)=>$"1|observer|72|{v}|legacy|1|0|16|42|race/1/gender/0|{mask}|{string.Join(",",templates)}";
+        string Owner(int v,int mask=0)=>$"1|owner|41|{v}|permanent|0|0|1010|42|race/0/gender/0|{mask}|{string.Join(",",templates)}|{string.Join(",",objects)}|{data.Revision}";
+        string Observer(int v,int mask=0)=>$"1|observer|72|{v}|permanent|1|0|1100|42|race/1/gender/0|{mask}|{string.Join(",",templates)}";
         var inventory=Find<InventoryUI>();
         inventory.gameObject.SetActive(true);
         inventory.ShowItems();

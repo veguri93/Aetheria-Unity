@@ -98,12 +98,14 @@ internal static class EntryChecks
             budget.Spend(108);
             Reject<LoginRejectedException>(()=>budget.Spend(108),"entry budget protected "+ids.Count);
         }
-        var plan=new SelectionBudget(Both);
+        var raw=File.ReadAllText("Tests/PermanentMetadata.json").Replace("\"schema\":1","\"schema\":16,\"entities\":[]");
+        var metadata=PublicMetadata.Fetch(EngineeringChecks.Transfer(raw),"Builds/Catalog/entry.bin",default,16,requirePolicies:false).GetAwaiter().GetResult();
+        var plan=new SelectionBudget(Both,metadata.Active);
         using(var roster=new Wire(Binary(107)))
             Check(SecureCharacterClient.ListAsync(roster,default,plan).GetAwaiter().GetResult().Length==0&&roster.Sent.SequenceEqual(new[]{106}),"first roster");
         using(var deadline=new CancellationTokenSource())
         {
-            var draft=new CharacterDraft(0,0,0,"Drama");
+            var draft=new CharacterDraft(0,0,1000,"Drama");
             using var create=new Wire(Binary(113),Binary(107)){waitForWrite=true};
             var delayed=new TaskCompletionSource<(CharacterSummary,CharacterDraft)>();
             var result=SecureCharacterClient.RunTurnAsync(create,delayed.Task,deadline,create.Dispose,plan);

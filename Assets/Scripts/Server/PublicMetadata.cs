@@ -39,7 +39,7 @@ internal sealed class PublicMetadata
             json.Append(",\"").Append(field).Append("\":").Append(root.GetProperty(field).GetRawText());
         return Hex(Hash(Encoding.UTF8.GetBytes(json.Append('}').ToString())));
     }
-    internal readonly CharacterCatalog Active, Preview;
+    internal readonly CharacterCatalog Active;
 
     internal static void Require(bool ok)
     {
@@ -54,7 +54,7 @@ internal sealed class PublicMetadata
 
     static string Hex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", "");
     internal static string CacheName(byte[] certificate, ushort world, byte schema=1) =>
-        "catalog-v"+schema+"-" + Hex(Hash(certificate)) + "-" + world + ".bin";
+        "catalog-permanent-v"+schema+"-" + Hex(Hash(certificate)) + "-" + world + ".bin";
 
     // Called once on the selection workflow, before its first roster request.
     internal static async Task<PublicMetadata> Fetch(Stream stream, string path, CancellationToken token, byte schema=1, bool requirePolicies=true)
@@ -339,9 +339,16 @@ internal sealed class PublicMetadata
         if(Schema==16) ReadEntities();
         CharacterRevision=Schema==16?BaseRevision(Root):Revision;
         var catalogs = Root.GetProperty("catalogs");
-        Require(catalogs.GetArrayLength() == 2);
-        Active = new CharacterCatalog(catalogs[0], this, true);
-        Preview = new CharacterCatalog(catalogs[1], this, false);
+        Require(catalogs.GetArrayLength() is 1 or 2);
+        // Parse the transitional preview for consistency, never expose it to consumers.
+        foreach (var row in catalogs.EnumerateArray())
+        {
+            var catalog = new CharacterCatalog(row, this);
+            if (!catalog.Active) continue;
+            Require(Active == null);
+            Active = catalog;
+        }
+        Require(Active != null);
     }
 
     internal static int? Optional(JsonElement row, string field)

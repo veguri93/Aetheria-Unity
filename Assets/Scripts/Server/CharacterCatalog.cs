@@ -43,6 +43,7 @@ internal sealed class CharacterCatalog
     internal readonly Dictionary<byte,string> Races = new();
     internal readonly Dictionary<(byte,byte),string> Keys = new();
     internal readonly List<Start> Choices = new();
+    internal readonly string Id;
     internal readonly bool Active;
     internal readonly string[] Genders;
     internal bool Allows(byte race, byte gender, int id) =>
@@ -73,10 +74,11 @@ internal sealed class CharacterCatalog
         return null;
     }
 
-    internal CharacterCatalog(JsonElement catalog, PublicMetadata metadata, bool active)
+    internal CharacterCatalog(JsonElement catalog, PublicMetadata metadata)
     {
         Active = catalog.GetProperty("active").GetBoolean();
-        Require(Active == active && catalog.GetProperty("id").GetString() == (active ? "legacy" : "permanent"));
+        Id = catalog.GetProperty("id").GetString();
+        Require(Id == (Active ? "permanent" : "legacy"));
         Genders = catalog.GetProperty("genders").EnumerateArray().Select(g=>g.GetString()).ToArray();
         Require(Genders.SequenceEqual(new[]{"Male","Female"}));
         foreach (var race in catalog.GetProperty("races").EnumerateArray())
@@ -93,20 +95,26 @@ internal sealed class CharacterCatalog
             Require(Races.ContainsKey(race) && gender < 2 && key == BodyRegistry.Key(race,gender));
             Keys.Add((race,gender),key);
         }
-        Require(Races.Count > 0 && Keys.Count == Races.Count * 2);
+        Require(Races.Count == (Active ? 6 : 2) && Races.Keys.All(id=>id<Races.Count) && Keys.Count == Races.Count * 2);
         foreach (var row in catalog.GetProperty("classes").EnumerateArray())
         {
             var c = new Career(row);
-            Require(c.Id >= 0 && Races.ContainsKey(c.Race) && !string.IsNullOrWhiteSpace(c.Name) &&
+            Require((Active ? c.Id >= 1000 : c.Id >= 0 && c.Id < 1000 && !c.Ready && !c.Parent.HasValue) && Races.ContainsKey(c.Race) && !string.IsNullOrWhiteSpace(c.Name) &&
                 c.Minimum >= 1 && c.Minimum <= 99 && (!c.Available || Active && c.Ready) &&
-                (active || c.Archetype is "Fighter" or "Mage"));
+                (!Active ? c.Archetype == null : c.Archetype is "Fighter" or "Mage"));
             Classes.Add(c.Id,c);
         }
         foreach (var c in Classes.Values)
         {
             if (c.Parent is int parent)
-                Require(Classes.TryGetValue(parent,out var p) && p.Race == c.Race && p.Minimum < c.Minimum && p.Archetype == c.Archetype);
+                Require(Classes.TryGetValue(parent,out var p) && p.Race == c.Race && (p.Minimum == 1 && c.Minimum == 40 || p.Minimum == 40 && c.Minimum == 70) && p.Archetype == c.Archetype);
             else Require(c.Minimum == 1);
+        }
+        Require(Classes.Count == (Active ? 88 : 3));
+        if (Active)
+        {
+            var roots = Classes.Values.Where(c=>!c.Parent.HasValue).ToArray();
+            Require(roots.Length == 12 && roots.Select(c=>(c.Race,c.Archetype)).Distinct().Count() == 12);
         }
         var seen = new HashSet<(int,byte)>();
         foreach (var row in catalog.GetProperty("starts").EnumerateArray())
@@ -121,6 +129,7 @@ internal sealed class CharacterCatalog
         var grants = new HashSet<(int,int)>();
         foreach (var grant in catalog.GetProperty("grants").EnumerateArray())
         {
+            Require(Active);
             var book = Optional(grant,"spellbookId");
             Require(grants.Add((grant.GetProperty("classId").GetInt32(),grant.GetProperty("skillId").GetInt32())) &&
                 grant.GetProperty("getLevel").GetInt32() >= 0 &&
@@ -130,23 +139,5 @@ internal sealed class CharacterCatalog
                 (!book.HasValue || metadata.Items.ContainsKey(book.Value)) &&
                 long.TryParse(grant.GetProperty("spCost").GetString(),NumberStyles.None,CultureInfo.InvariantCulture,out _));
         }
-    }
-
-    // Old deployments have no manifest. This is the only legacy creation allowlist.
-    internal static readonly CharacterCatalog Legacy = new();
-    CharacterCatalog()
-    {
-        Active = true;
-        Genders = new[]{"Male","Female"};
-        Races.Add(0,"Human"); Races.Add(1,"Dwarf");
-        foreach (var race in Races.Keys)
-            for (byte gender = 0; gender < 2; gender++)
-            {
-                var key = BodyRegistry.Key(race,gender);
-                Keys.Add((race,gender),key);
-                void Add(int id,string name) => Choices.Add(new Start(race,gender,id,Races[race],Genders[gender],name,key));
-                if (race == 0) { Add(0,"Human Warrior"); Add(9,"Human Mage"); }
-                else Add(16,"Dwarf");
-            }
     }
 }

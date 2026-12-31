@@ -186,7 +186,7 @@ public class GameServerConnection : MonoBehaviour
                 Views.Receive(owner);
             }
             else BodyRegistry.Apply(LocalPlayer.Instance.gameObject,
-                (metadata?.Active ?? CharacterCatalog.Legacy).Body(selected.Race, selected.Gender), selected.Name);
+                metadata?.Active?.Body(selected.Race, selected.Gender), selected.Name);
             foreach (var packet in initial)
             {
                 if (channel != admitted || !admitted.Open) throw new IOException("Entry session ended.");

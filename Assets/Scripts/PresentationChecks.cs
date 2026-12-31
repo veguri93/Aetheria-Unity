@@ -236,7 +236,7 @@ static class PresentationChecks
         State(0);Check(session.Mask==0 && Slots().Length==0,"cleanse restores controls");
         Send(148,Page(7,3,Row(1,"Root")+";"+Row(0,"Absorb",cap:40),remote));
         Check(session.Status("P",72).Effects.Single().Public && session.Mask==0,"observer private filtering and independent replay");
-        using var data=System.Text.Json.JsonDocument.Parse(File.ReadAllText(D+"public.json"));
+        using var data=System.Text.Json.JsonDocument.Parse(File.ReadAllText("Tests/PermanentMetadata.json"));
         var sample=data.RootElement.GetProperty("skills")[0].GetRawText();
         foreach(var pair in new[]{("A1",8),("A2",16),("T",32)})
         {

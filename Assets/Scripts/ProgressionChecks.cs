@@ -97,7 +97,7 @@ static class ProgressionChecks
         Event("upgrade|42|0|98102",42);
         Event("monster|57|15|0",57);
         Event("quest|89|32|0",89);
-        Event("insufficient|89|100|10001",89);
+        Event("insufficient|89|100|96002",89);
         foreach(var s in new[]{"1|quest|5|-1|0","1|learn|8|5|2","1|monster|9223372036854775808|2|0","1|bad|7|0|0","2|balance|12|0|0","1|learn|1|-2|0","1|balance|8|0|0"})
             Reject<InvalidDataException>(()=>ch.Points.Apply(P(129,s)),"reject "+s);
         Check(ch.Points.Balance==89,"no mutation on invalid events");

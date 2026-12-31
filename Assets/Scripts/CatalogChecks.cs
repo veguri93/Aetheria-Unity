@@ -90,7 +90,7 @@ static class CatalogChecks
     }
     static IEnumerator Tests()
     {
-        var data=File.ReadAllBytes(D+"public.json");
+        var data=File.ReadAllBytes("Tests/PermanentMetadata.json");
         string path=D+"fixture.bin";
         File.Delete(path);
         PublicMetadata Load(Duplex stream)=>PublicMetadata.Fetch(stream,path,default,requirePolicies:false).GetAwaiter().GetResult();
@@ -98,8 +98,8 @@ static class CatalogChecks
         var snapshot=Load(cold);
         var sent=cold.sent.ToArray();
         Check(sent.Length==37&&BitConverter.ToString(sent,0,5)=="23-00-88-00-01"&&sent.Skip(5).All(x=>x==0),"cold 136 exact");
-        Check(snapshot.Revision=="610BAD924CDE8D64AE39AA35E64EF6A25CBDFBC1DEF1F0270A0E13998C538B11","fragmented 42 chunks SHA-256");
-        Check(snapshot.Items.Count==255&&snapshot.Skills.Count==33,"reusable indexes");
+        Check(snapshot.Revision=="AEAE2F012C319D45BF94FEDC54D294A59E469127D37529AB4EE06B5F7F80BDB6","fragmented 38 chunks SHA-256");
+        Check(snapshot.Items.Count==255&&snapshot.Skills.Count==24,"reusable indexes");
         Check(File.ReadAllBytes(path).SequenceEqual(data),"complete cache");
         var warm=new Duplex(Frames(data,1));
         Check(Load(warm).Revision==snapshot.Revision&&BitConverter.ToString(warm.sent.ToArray(),5).Replace("-","")==snapshot.Revision,"unchanged revision");
@@ -121,10 +121,10 @@ static class CatalogChecks
         Reject(()=>Load(new Duplex(Frames(new byte[]{255}))),"invalid UTF8");
         string json=Encoding.UTF8.GetString(data);
         Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"schema\":1","\"schema\":2"))))),"unsupported document");
-        Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"active\":false","\"active\":true"))))),"mixed catalog");
+        Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"active\":true","\"active\":false"))))),"mixed catalog");
                 Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"maxStack\":1,","\"maxStack\":false,"))))),"invalid item field with valid digest");
-        Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"rootId\":10000","\"rootId\":99999"))))),"invalid skill reference");
-        Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"parentClassId\":0,","\"parentClassId\":99999,"))))),"missing parent");
+        Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"rootId\":10204","\"rootId\":99999"))))),"invalid skill reference");
+        Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"parentClassId\":1000,","\"parentClassId\":99999,"))))),"missing parent");
         Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"schema\":1","\"schema\":1,\"schema\":1"))))),"duplicate property");
         Reject(()=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(json.Replace("\"appearanceKey\":\"race/0/gender/0\"","\"appearanceKey\":\"race/1/gender/1\""))))),"wrong body key");
         Reject(()=>PublicMetadata.Fetch(new Duplex(Frames(data)),path,new CancellationToken(true)).GetAwaiter().GetResult(),"canceled selection");
@@ -133,21 +133,80 @@ static class CatalogChecks
         File.WriteAllText(path,"bad");
         Reject(()=>Load(new Duplex(Frames(data,1))),"corrupt cache fails unchanged");
         Check(Load(new Duplex(Frames(data))).Revision==snapshot.Revision,"atomic recovery");
-        var active=snapshot.Active;var future=snapshot.Preview;
-        Check(active.Choices.Count==6&&active.Choices.All(x=>CharacterCatalog.Legacy.Allows(x.Race,x.Gender,x.ClassId)),"legacy parity");
-        Check(future.Classes.Count==88&&future.Classes.Values.Count(x=>x.Parent!=null)==76,"88 careers 76 links");
-        Check(!future.Active&&future.Choices.Count==0&&future.Classes.Values.All(x=>!x.Available),"inactive gating");
-        Check(snapshot.Root.GetProperty("catalogs")[1].GetProperty("starts").GetArrayLength()==24,"24 locked starts");
-        foreach(var r in future.Races)
+        var active=snapshot.Active;
+        Check(active.Active && active.Id=="permanent","single permanent catalog");
+        Check(active.Classes.Count==88&&active.Classes.Values.Count(x=>x.Parent!=null)==76,"88 careers 76 links");
+        Check(active.Classes.Values.All(x=>x.Ready&&x.Available),"development-ready classes");
+        Check(active.Choices.Count==24,"24 playable starts");
+        foreach(var r in active.Races)
         {
-            Check(future.Classes.Values.Where(c=>c.Race==r.Key&&c.Parent==null).Select(c=>c.Archetype).OrderBy(x=>x).SequenceEqual(new[]{"Fighter","Mage"}),r.Value+" archetypes");
+            Check(active.Classes.Values.Where(c=>c.Race==r.Key&&c.Parent==null).Select(c=>c.Archetype).OrderBy(x=>x).SequenceEqual(new[]{"Fighter","Mage"}),r.Value+" archetypes");
             for(byte g=0;g<2;g++)
             {
-                var key=future.Body(r.Value,future.Genders[g]);
+                var key=active.Body(r.Value,active.Genders[g]);
                 Check(key==BodyRegistry.Key(r.Key,g)&& (BodyRegistry.Preview(key)!=null)==(g==0&&r.Key<=1),key+" availability");
             }
         }
+        var catalogs=snapshot.Root.GetProperty("catalogs");
+        string inactive=File.ReadAllText("Tests/InactivePreview.json");
+        string playable=catalogs[0].GetRawText();
+        string next=playable.Replace("\"active\":true","\"active\":false").Replace("\"available\":true","\"available\":false");
+        string locked=playable.Replace("\"ready\":true","\"ready\":false").Replace("\"available\":true","\"available\":false");
+        string old=inactive.Replace("\"active\":false","\"active\":true");
+        string Pair(string a,string b)=>json.Replace(catalogs.GetRawText(),"["+a+","+b+"]");
+        PublicMetadata Read(string text)=>Load(new Duplex(Frames(Encoding.UTF8.GetBytes(text))));
+        PublicMetadata ReadPair(string a,string b)=>Read(Pair(a,b));
+        Check(PublicMetadata.CacheName(new byte[]{1},1,16).StartsWith("catalog-permanent-v16-"),"pre-retirement cache isolated");
+        var obsolete=json.Replace(playable,old);
+        Reject(()=>Read(obsolete),"legacy-only denied");
+        File.WriteAllText(path,obsolete);
+        var refresh=new Duplex(Frames(data));
+        Check(Load(refresh).Revision==snapshot.Revision && refresh.sent.ToArray().Skip(5).All(x=>x==0),"legacy cache discarded");
+        File.WriteAllText(path,Pair(playable,inactive.Replace("\"ready\":false","\"ready\":true")));
+        var activated=new Duplex(Frames(data));
+        Check(Load(activated).Revision==snapshot.Revision && activated.sent.ToArray().Skip(5).All(x=>x==0),"obsolete activation preview cold refresh");
+        Reject(()=>ReadPair(old,next),"legacy gameplay with permanent preview");
+        Reject(()=>ReadPair(playable,playable),"duplicate active");
+        Reject(()=>ReadPair(inactive,next),"neither catalog active");
+        Reject(()=>ReadPair(playable,playable.Replace("\"active\":true","\"active\":false")),"duplicate catalog identity");
+        Reject(()=>ReadPair(playable,inactive.Replace("\"ready\":false","\"ready\":true")),"preview readiness");
+        Reject(()=>ReadPair(playable.Replace("\"minimumLevel\":40","\"minimumLevel\":39"),inactive),"invalid promotion level");
+        Reject(()=>ReadPair(playable.Replace("\"id\":1525,","\"id\":1524,"),inactive),"duplicate class ID");
+        Reject(()=>ReadPair(playable,inactive.Replace("\"legacy\"","\"unknown\"")),"unknown preview");
+        Reject(()=>ReadPair(inactive,playable.Replace("\"archetype\":\"Mage\"","\"archetype\":null")),"mixed permanent definitions");
+        Reject(()=>ReadPair(playable,inactive.Replace("\"archetype\":null","\"archetype\":\"Mage\"")),"mixed legacy preview");
+        Reject(()=>ReadPair(locked.Replace("\"available\":false","\"available\":true"),inactive),"unready but available");
+        Reject(()=>ReadPair(playable.Replace("\"id\":1525,","\"id\":0,"),inactive),"overlapping class IDs");
+        var unavailable=ReadPair(inactive,locked);
+        Check(unavailable.Active.Id=="permanent" && unavailable.Active.Choices.Count==0 && !unavailable.Active.Allows(0,0,0),"empty active choices never inherit legacy");
+        var switched=ReadPair(playable,inactive);
+        var permanent=switched.Active;
+        Check(permanent.Id=="permanent" && permanent.Classes.Count==88 && !permanent.Allows(0,0,0),"permanent-active identities");
+        Check(permanent.Races.Count==6 && permanent.Choices.Count==24 && permanent.Classes.Count==88,"permanent catalog dimensions");
+        Check(permanent.Classes.Values.All(job=>job.Name==active.Title(job.Id) && job.Minimum==
+            (job.Parent is int p ? permanent.Classes[p].Parent==null ? 40 : 70 : 1)),"class IDs names and promotion levels");
+        Check(permanent.PathLabel(1525)=="Elf Mage > Spellweaver > Astral Sage","permanent class lineage");
+        string extended=Pair(playable,inactive).Replace("\"schema\":1","\"schema\":16,\"entities\":[]");
+        var v16=PublicMetadata.Fetch(EngineeringChecks.Transfer(extended),D+"catalog16.bin",default,16,requirePolicies:false).GetAwaiter().GetResult();
+        Check(v16.Revision!=switched.Revision && v16.CharacterRevision==switched.Revision && switched.Revision!=snapshot.Revision,"permanent schema 16 character digest");
+        Check(Read(json).Revision==snapshot.Revision && File.ReadAllBytes(path).SequenceEqual(data),"transitional to final cache");
+        var final16=PublicMetadata.Fetch(EngineeringChecks.Transfer(json.Replace("\"schema\":1","\"schema\":16,\"entities\":[]")),D+"catalog16.bin",default,16,requirePolicies:false).GetAwaiter().GetResult();
+        Check(final16.CharacterRevision==snapshot.Revision && final16.Revision!=v16.Revision,"single catalog schema 16 refresh");
         var caps=new EntryCapabilities(true,true,true,true);
+        var switchedBudget=new SelectionBudget(caps,permanent);
+        foreach(var start in permanent.Choices)
+        {
+            using var output=new MemoryStream();
+            SecureCharacterClient.SendCreationAsync(output,new CharacterDraft(start.Race,start.Gender,start.ClassId,"Mira"),default,switchedBudget.Catalog).GetAwaiter().GetResult();
+            var frame=output.ToArray();
+            Check(frame[2]==112 && frame[5]==start.Race && frame[6]==start.Gender && BitConverter.ToInt32(frame,7)==start.ClassId,
+                $"permanent creation {start.Race}/{start.Gender}/{start.ClassId}");
+        }
+        using var blocked=new MemoryStream();
+        Reject(()=>SecureCharacterClient.SendCreationAsync(blocked,new CharacterDraft(0,0,0,"Test"),default,permanent),"legacy start in permanent mode");
+        Reject(()=>SecureCharacterClient.SendCreationAsync(blocked,new CharacterDraft(5,1,1501,"Test"),default,unavailable.Active),"locked permanent creation");
+        Reject(()=>SecureCharacterClient.SendCreationAsync(blocked,new CharacterDraft(0,0,1000,"Test"),default),"missing catalog");
+        Check(blocked.Length==0,"blocked creation never writes");
         var budget=new SelectionBudget(caps,active);
         budget.Spend(106);
         for(int i=0;i<12;i++){budget.Spend(112);budget.Spend(106);}
@@ -158,9 +217,9 @@ static class CatalogChecks
         Reject(()=>default(EntryCapabilities).Classify(140,EntryCapabilities.Stage.Playing),"unnegotiated view");
         Reject(()=>caps.Classify(138,EntryCapabilities.Stage.Playing),"no gameplay metadata");
         var wire=new MemoryStream();
-        SecureCharacterClient.SendCreationAsync(wire,new CharacterDraft(1,0,16,"Test"),default,active).Wait();
+        SecureCharacterClient.SendCreationAsync(wire,new CharacterDraft(1,0,1100,"Test"),default,active).Wait();
         Check(wire.ToArray()[2]==112,"active dwarf 112");
-        Reject(()=>SecureCharacterClient.SendCreationAsync(wire,new CharacterDraft(0,0,1000,"Test"),default,active),"inactive 112");
+        Reject(()=>SecureCharacterClient.SendCreationAsync(wire,new CharacterDraft(0,0,1010,"Test"),default,active),"inactive 112");
         var lm=LoginManager.Instance;
         void Set(string name,object value)=>typeof(LoginManager).GetField(name,Flags).SetValue(lm,value);
         Set("metadata",snapshot);
@@ -168,12 +227,19 @@ static class CatalogChecks
         Set("admittedSession",Activator.CreateInstance(typeof(SecureTlsConnection),Flags,null,new object[]{null,null},null));
         var choice=new TaskCompletionSource<(CharacterSummary,CharacterDraft)>();
         Set("characterChoice",choice);
-        typeof(LoginManager).GetMethod("ShowCharacters",Flags).Invoke(lm,new object[]{new[]{new CharacterSummary{Name="Test",Level=41,ClassId=17,Race="Dwarf",Gender="Male"}},null});
+        typeof(LoginManager).GetMethod("ShowCharacters",Flags).Invoke(lm,new object[]{new[]{new CharacterSummary{Name="Test",Level=41,ClassId=1110,Race="Dwarf",Gender="Male"}},null});
         GameObject Panel()=>Field<GameObject>(lm,"listPanel");
-        Check(Panel().GetComponentsInChildren<TMP_Text>().Any(x=>x.text.Contains("Ironhand")),"roster class name");
-        void Click(string caption)=>Panel().GetComponentsInChildren<Button>().First(x=>x.GetComponentInChildren<TMP_Text>().text==caption).onClick.Invoke();
+        Check(Panel().GetComponentsInChildren<TMP_Text>().Any(x=>x.text.Contains("Iron Guardian")),"roster class name");
+        void Click(string caption)
+        {
+            var buttons=Panel().GetComponentsInChildren<Button>();
+            string Label(Button b)=>b.GetComponentInChildren<TMP_Text>().text;
+            var button=buttons.FirstOrDefault(b=>Label(b)==caption);
+            if(!button)throw new Exception("Missing "+caption+" among "+string.Join(", ",buttons.Select(Label)));
+            button.onClick.Invoke();
+        }
         Field<Button>(lm,"createCharacterButton").onClick.Invoke();
-        Click("Dwarf");Click("Female");
+        Click("Human  \u203a");Click("Female");
         Check(Field<CharacterSelectionPreview>(lm,"preview").GetComponentsInChildren<TMP_Text>(true).Any(x=>x.text.Contains("unavailable")),"missing preview notice");
         Click("Back");
         Check(!choice.Task.IsCompleted,"cancel creation");
@@ -181,33 +247,50 @@ static class CatalogChecks
         Click("Human Mage");
         Panel().GetComponentInChildren<TMP_InputField>().text="Mira";
         Click("Create");
-        Check(choice.Task.IsCompleted&&choice.Task.Result.Item2.ClassId==9,"metadata creation UI");
+        Check(choice.Task.IsCompleted&&choice.Task.Result.Item2.ClassId==1001,"metadata creation UI");
+        Set("metadata",v16);
+        choice=new TaskCompletionSource<(CharacterSummary,CharacterDraft)>();
+        Set("characterChoice",choice);
+        typeof(LoginManager).GetMethod("ShowCharacters",Flags).Invoke(lm,new object[]{new[]{new CharacterSummary{Name="Mira",Level=99,ClassId=1525,Race="Elf",Gender="Female"}},null});
+        Check(Panel().GetComponentsInChildren<TMP_Text>().Any(x=>x.text.Contains("Astral Sage")),"permanent roster display");
+        Field<Button>(lm,"createCharacterButton").onClick.Invoke();
+        Click("\u2039");
+        Click("Female");
+        Click(permanent.Title(1501));
+        Check(Field<CharacterSelectionPreview>(lm,"preview").GetComponentsInChildren<TMP_Text>(true).Any(x=>x.text.Contains("unavailable")),"missing permanent artwork remains selectable");
+        Panel().GetComponentInChildren<TMP_InputField>().text="Mira";
+        Click("Create");
+        Check(choice.Task.IsCompleted && choice.Task.Result.Item2.ClassId==1501 && choice.Task.Result.Item2.Gender==1,"permanent creation UI");
+        Set("metadata",snapshot);
         Set("admittedSession",null);Set("characterChoice",null);
         lm.OnLoginSuccessful();
         var c=GameServerConnection.Instance;
         var dispatch=typeof(GameServerConnection).GetMethod("DispatchGameplay",Flags);
         void Send(ushort id,string text)=>dispatch.Invoke(c,new object[]{P(id,text)});
         const string empty="0,0,0,0,0,0,0,0,0,0,0,0,0,0";
-        string Owner(long v,int job)=>$"1|owner|41|{v}|legacy|0|0|{job}|42|race/0/gender/0|0|{empty}|{empty}|{snapshot.Revision}";
-        string Other(int id)=>$"1|observer|{id}|1|legacy|1|0|16|1|race/1/gender/0|0|{empty}";
+        string Owner(long v,int job)=>$"1|owner|41|{v}|permanent|0|0|{job}|42|race/0/gender/0|0|{empty}|{empty}|{snapshot.Revision}";
+        string Other(int id)=>$"1|observer|{id}|1|permanent|1|0|1100|1|race/1/gender/0|0|{empty}";
         const string rating="1|41|4|623|479|600|22|9|15|10|102|102|21.8|21.6|0|1.5|0|1.5|0|0|0|2|0.9|2|5|1.5|4902|1|26|22|14|-|0|1|0|1|0|1|0|1";
         GameplayChannel Login()
         {
-            var io=new Duplex(P(140,Owner(1,0)),P(141,rating),P(7,"41|Drama||0|500|4|0"),new ClientPacket(111,new byte[]{1,0}),P(115,"1|0|41|1|0|500|4|0"));
+            var io=new Duplex(P(140,Owner(1,1000)),P(141,rating),P(7,"41|Drama||0|500|4|0"),new ClientPacket(111,new byte[]{1,0}),P(115,"1|0|41|1|0|500|4|0"));
             var channel=new GameplayChannel(io,io);
             var list=channel.EnterAsync(channel.Reader.ReadPacketAsync(),default,new EntryCapabilities(false,false,false,true)).GetAwaiter().GetResult();
             c.InstallSecure(channel,list,new CharacterSummary{Name="Drama",Race="Human",Gender="Male"},snapshot);
             return channel;
         }
         var first=Login();
+        Reject(()=>c.Views.Receive(P(140,Owner(2,1100))),"wrong race for permanent owner");
+        Reject(()=>c.Views.Receive(P(140,Owner(2,1020))),"promotion below minimum");
+        Reject(()=>c.Views.Receive(P(140,Owner(2,1000).Replace("|42|race/","|100|race/"))),"level ceiling");
         var views=c.Views;
-        Check(views.Find(41).ClassId==0&&views.Metadata==snapshot&&views.Find(41).Objects.Count==14,"early owner identity and objects");
+        Check(views.Find(41).ClassId==1000&&views.Metadata==snapshot&&views.Find(41).Objects.Count==14,"early owner identity and objects");
         Check(views.RatingsRevision==4&&views.Ratings[31]==null&&views.Ratings[24]==5,"private ratings");
         Send(141,rating.Replace("|4|623","|3|600"));
         Check(views.Ratings[3]==623,"stale ratings");
-        Send(140,Owner(2,1));Send(140,Owner(1,0));
-        Check(views.Find(41).ClassId==1,"career change and stale view");
-        Reject(()=>views.Receive(P(140,Owner(3,1).Replace("owner|41","owner|42"))),"wrong owner");
+        Send(140,Owner(2,1010));Send(140,Owner(1,1000));
+        Check(views.Find(41).ClassId==1010,"career change and stale view");
+        Reject(()=>views.Receive(P(140,Owner(3,1010).Replace("owner|41","owner|42"))),"wrong owner");
         Reject(()=>views.Receive(P(140,Other(72).Replace("|0|"+empty,"|64|"+empty))),"invalid blocked layout");
         Reject(()=>views.Receive(P(141,rating.Replace("|4|623","|5|NaN"))),"nonfinite rating");
         Send(140,Other(72).Replace(empty,"0,0,0,0,0,1001,0,0,0,0,0,0,0,0"));Send(116,"72|1001");Send(4,"72|Luna||1|500|4");
@@ -221,13 +304,27 @@ static class CatalogChecks
         Check(weapon.activeInHierarchy,"deferred numeric weapon");
         Send(140,Other(72).Replace("|72|1|","|72|2|"));
         Send(116,"72|0");Check(!weapon.activeSelf,"numeric unequip");
-        GearChecks.Run(snapshot,views,Send,rating,visual);
+        GearChecks.Run(snapshot,v16,views,Send,rating,visual);
         Send(5,"72");Check(views.Find(72)==null,"forget on despawn");
-        Send(140,Owner(12,1).Replace(snapshot.Revision,"-"));Check(views.Metadata==null,"digest mismatch detaches metadata");
+        Send(140,Owner(12,1010).Replace(snapshot.Revision,"-"));Check(views.Metadata==null,"digest mismatch detaches metadata");
         c.enabled=false;Check(c.Views==null&&!first.Open,"disconnect");
         PlayerManager.Instance.TryGetPlayer(73,out var legacy);
         GearChecks.Legacy(Feed,legacy.GetComponent<CharacterEquipmentVisual>());
-        c.enabled=true;Login();Check(c.Views.Find(41).Version==1&&c.Views.Find(73)==null,"fresh revisions on reconnect");
+        c.enabled=true;
+        string Elf(int revision,int job,int level)=>$"1|owner|41|{revision}|permanent|5|1|{job}|{level}|race/5/gender/1|0|{empty}|{empty}|{v16.CharacterRevision}";
+        var stream=new Duplex(P(140,Elf(1,1501,1)),P(7,"41|Mira||0|500|4|0"),new ClientPacket(111,new byte[]{1,0}),P(115,"1|0|41|1|0|500|4|0"));
+        var admitted=new GameplayChannel(stream,stream);
+        var initial=admitted.EnterAsync(admitted.Reader.ReadPacketAsync(),default,new EntryCapabilities(false,false,false,true)).GetAwaiter().GetResult();
+        c.InstallSecure(admitted,initial,new CharacterSummary{Name="Mira",Race="Elf",Gender="Female",ClassId=1501},v16);
+        Check(c.Views.Metadata==v16 && c.Views.Owner.ClassId==1501 && c.Views.Owner.Key=="race/5/gender/1" && LocalPlayer.Instance.gameObject.activeInHierarchy,"world fallback preserves permanent identity");
+        Send(140,Elf(2,1515,40));Send(140,Elf(3,1525,99));Send(140,Elf(1,1501,1));
+        Check(c.Views.Owner.Level==99 && c.Views.Owner.ClassId==1525 && c.ItemCatalog==v16,"permanent promotions and stale packet");
+        Reject(()=>c.Views.Receive(P(140,Elf(4,1525,99).Replace("|permanent|","|legacy|"))),"in-session catalog change");
+        Send(140,Elf(4,1525,99).Replace(v16.CharacterRevision,snapshot.Revision));
+        Check(c.ItemCatalog==null,"permanent revision mismatch detaches metadata");
+        c.enabled=false;
+        Check(!admitted.Open && c.Views==null,"permanent session invalidated");
+        c.enabled=true;Login();Check(c.Views.Metadata==snapshot && c.Views.Find(41).Version==1&&c.Views.Find(73)==null,"fresh revisions on reconnect");
         BodyRegistry.Apply(LocalPlayer.Instance.gameObject,BodyRegistry.Key(1,0),"Local");
         Check(Field<Animator>(LocalPlayer.Instance.GetComponent<CharacterEquipmentVisual>(),"dwarfAnimator"),"local dwarf binding");
         yield return null;

@@ -54,7 +54,7 @@ public sealed class CharacterSelectionPreview : MonoBehaviour, IDragHandler
 
     internal void Show(string race, string gender, int classId, string key = null)
     {
-        var prefab = Resolve(race, gender, classId, key ?? CharacterCatalog.Legacy.Body(race, gender));
+        var prefab = Resolve(race, gender, classId, key);
         if (model && shownPrefab == prefab) return;
         ClearModel();
         if (!prefab)

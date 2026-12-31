@@ -8,25 +8,30 @@ using UnityEngine.SceneManagement;
 static class PhaseNineRunner
 {
     const string Root = "Builds/Catalog/", Index = "CatalogRun";
-    static readonly string[] Keys={"QuestInventoryChecks","EngineeringChecks","OwnedChecks","PresentationChecks","TrainingChecks","CatalogChecks","Aetheia.MovementReplay","MonsterSync","ReplayPotion","ProgressionChecks","VisibilityChecks","CombatChecks","EffectsChecks"};
+    static readonly string[] Keys={"QuestInventoryChecks","EngineeringChecks","OwnedChecks","PresentationChecks","TrainingChecks","CatalogChecks","Aetheia.MovementReplay","MonsterSync","PotionSyncChecks","ProgressionChecks","VisibilityChecks","CombatChecks","EffectsChecks"};
     static readonly string[] Defence={"QuestInventoryChecks","TrainingChecks"};
+    static readonly string[] Compatibility={"CatalogChecks","TrainingChecks"};
     static PhaseNineRunner() => EditorApplication.update+=Tick;
     static void Tick()
     {
         // ExitPlaymode clears the transition flag before the previous scene has unloaded.
         if(EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isUpdating || EditorApplication.isCompiling) return;
         int i=SessionState.GetInt(Index,-1);
+        bool compatibility=File.Exists(Root+"compatibility");
         if(i<0)
         {
             if(!File.Exists(Root+"start"))return;
             File.Delete(Root+"start");
             if(SceneManager.GetActiveScene().isDirty) return; EditorSceneManager.OpenScene("Assets/_Recovery/0.unity");
-            ItemImportChecks.Audit();
-            ItemImportChecks.Verify();
-            EntryChecks.Run();
+            if(!compatibility)
+            {
+                ItemImportChecks.Audit();
+                ItemImportChecks.Verify();
+                EntryChecks.Run();
+            }
             i=0;
         }
-        var suites=File.Exists(Root+"defence")?Defence:Keys;
+        var suites=compatibility?Compatibility:File.Exists(Root+"defence")?Defence:Keys;
         if(i==suites.Length || i>0 && File.Exists(Root+"only"))
         {
             SessionState.EraseInt(Index);
@@ -36,6 +41,7 @@ static class PhaseNineRunner
         }
         if(SceneManager.GetActiveScene().path!="Assets/_Recovery/0.unity")return;
         SessionState.SetInt(Index,i+1);
+        if(suites[i]=="PotionSyncChecks") SessionState.SetBool("PotionReplay",true);
         SessionState.SetBool(suites[i],true);
         File.AppendAllText(Root+"stages.txt",suites[i]+"\n");
         EditorApplication.EnterPlaymode();

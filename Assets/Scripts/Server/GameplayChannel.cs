@@ -106,7 +106,7 @@ internal sealed class SelectionBudget
     internal readonly CharacterCatalog Catalog;
     internal SelectionBudget(EntryCapabilities capabilities, CharacterCatalog catalog = null)
     {
-        Catalog = catalog ?? CharacterCatalog.Legacy;
+        Catalog = catalog;
         Capabilities = capabilities;
         entryCost = capabilities.EntryFrames().Length; // All opt-ins plus 110. Probe 114 is gameplay.
     }

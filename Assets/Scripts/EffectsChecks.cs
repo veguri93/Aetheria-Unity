@@ -124,18 +124,29 @@ static class EffectsChecks
         Check(Slots().Length==1&&Slot(1).Kind=="Buff","indexed event supersedes early aggregate");
         Add(7,"Absorb");End(7);End(1);
         Check(!Slots().Any(),"simultaneous ends");
-        Event("add|10000|0|Buff|5000|1|41");
-        Check(Field<Image>(Slot(0),"_icon").sprite!=RegistryDisplay.Neutral,"registered icon");
-        Event("end|10000|0");
+        using (var fixture=System.Text.Json.JsonDocument.Parse(File.ReadAllBytes("Tests/PermanentMetadata.json")))
+        {
+            var entries=Field<System.Collections.Generic.List<SkillClientData>>(Field<SkillDatabase>(bar,"_skillDatabase"),"skills");
+            var art=Find<InventoryUI>().ItemVisuals.DisplayItem(1001).Icon;
+            var known=SkillClientData.FromMetadata(fixture.RootElement.GetProperty("skills")[0],art);
+            entries.Add(known);
+            try
+            {
+                Event("add|10204|0|Buff|5000|1|41");
+                Check(art!=RegistryDisplay.Neutral && Field<Image>(Slot(0),"_icon").sprite==art,"registered icon");
+                Event("end|10204|0");
+            }
+            finally { entries.Remove(known); }
+        }
         Add(0,"Fear",100);
         yield return new WaitForSecondsRealtime(.16f);
         Check(Slot(0).RemainingSeconds==0&&Slots().Length==1,"timer reaches zero without inventing removal");
         End(0);
         var n=log.childCount;
         Event("resist|99001|2|901");Check(Last().Contains("resisted")&&Last().Contains("#901"),"resistance");
-        Event("interrupt|10201");Check(Last().Contains("interrupted")&&Last().Contains("10201"),"interruption");
-        Event("strip|10099|41|0");Check(Last().Contains("removed 0"),"strip zero");
-        Event("strip|10099|41|2");Check(Last().Contains("removed 2")&&log.childCount==n+4,"shared dispel and cleanse feedback");
+        Event("interrupt|96001");Check(Last().Contains("interrupted")&&Last().Contains("96001"),"interruption");
+        Event("strip|99009|41|0");Check(Last().Contains("removed 0"),"strip zero");
+        Event("strip|99009|41|2");Check(Last().Contains("removed 2")&&log.childCount==n+4,"shared dispel and cleanse feedback");
         Event("add|99001|8|Slow|500|1|41");Event("add|99001|0|Slow|500|0|41");Event("add|99001|0|Unknown|500|1|41");
         Event("add|99001|0|Slow|500|1|0");Event("strip|4|2|-1");Event("interrupt|7|x");
         Check(!Slots().Any()&&log.childCount==n+4,"malformed frames ignored");

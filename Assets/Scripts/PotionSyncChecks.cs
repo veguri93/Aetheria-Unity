@@ -16,6 +16,8 @@ using Object = UnityEngine.Object;
 static class PotionSyncChecks
 {
     const string D = "Builds/PotionSyncChecks/";
+    static bool replay;
+    static string Report => replay ? "Builds/Catalog/potion.txt" : D + "results.txt";
     static int total;
     static MemoryStream wire;
     static GameServerConnection conn;
@@ -71,8 +73,10 @@ static class PotionSyncChecks
             return;
         SessionState.SetBool("PotionSyncChecks", false);
         EditorApplication.update -= Poll;
+        replay = SessionState.GetBool("PotionReplay", false);
+        SessionState.EraseBool("PotionReplay");
         total = 0;
-        File.WriteAllText(D + "results.txt", "Isolated Unity Play Mode / simulated frames\n");
+        File.WriteAllText(Report, "Isolated Unity Play Mode / simulated frames\n");
         conn = GameServerConnection.Instance;
         conn.StartCoroutine(Execute());
     }
@@ -86,20 +90,20 @@ static class PotionSyncChecks
             {
                 if (!iter.MoveNext())
                 {
-                    File.AppendAllText(D + "results.txt", "PASS\n");
+                    File.AppendAllText(Report, "PASS\n");
                     break;
                 }
             }
             catch (Exception e)
             {
-                File.AppendAllText(D + "results.txt", e.ToString());
+                File.AppendAllText(Report, e.ToString());
                 break;
             }
 
             yield return iter.Current;
         }
 
-        Debug.Log("Potion checks finished. See " + Path.GetFullPath(D + "results.txt"));
+        Debug.Log("Potion checks finished. See " + Path.GetFullPath(Report));
         EditorApplication.ExitPlaymode();
     }
 
@@ -107,7 +111,7 @@ static class PotionSyncChecks
     {
         if (!value)
             throw new Exception("FAIL " + label);
-        File.AppendAllText(D + "results.txt", ++total + " " + label + "\n");
+        File.AppendAllText(Report, ++total + " " + label + "\n");
     }
 
     static FieldInfo Field(object o, string key) => o.GetType().GetField(key, BindingFlags.NonPublic | BindingFlags.Instance);
@@ -405,7 +409,12 @@ static class PotionSyncChecks
             return Read<TMP_Text>(tip, "descriptionText").text;
         }
 
-        void Capture(string name) => ScreenCapture.CaptureScreenshot(Path.GetFullPath(D + name + ".png"), 2);
+        IEnumerator Capture(string name)
+        {
+            if (replay) { yield return null; yield break; }
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.GetFullPath(D + name + ".png"), 2);
+        }
         int seq = 1;
         for (int i = 0; i < 4; i++)
         {
@@ -453,8 +462,7 @@ static class PotionSyncChecks
         var arc = Slot(801).GetComponentInChildren<PotionSlotFeedback>().transform.Find("Potion status").GetComponent<Image>();
         Check(arc.sprite && arc.enabled && arc.fillMethod == Image.FillMethod.Radial360 && arc.fillAmount > 0 && arc.fillAmount < 1, "radial sprite and partial fill");
         Tooltip(801);
-        yield return new WaitForEndOfFrame();
-        Capture("cooldowns");
+        yield return Capture("cooldowns");
         yield return new WaitForSecondsRealtime(.35f);
         tip.Hide();
         inv.gameObject.SetActive(false);
@@ -517,8 +525,7 @@ static class PotionSyncChecks
         Check(int.Parse(Badge(Slot(801))) <= 8 && int.Parse(Badge(Slot(803))) > 8, "reconnect shared and individual");
         prior.Apply(Packet(125, "1|17|6|801|2001|0|0|0|0"));
         Check(GameServerConnection.Potions.Activation == null && GameServerConnection.Potions.Find(2005).Power == 500, "stale session isolation");
-        yield return new WaitForEndOfFrame();
-        Capture("tooltip");
+        yield return Capture("tooltip");
         yield return new WaitForSecondsRealtime(.35f);
         tip.Hide();
         Connect(Modified);
@@ -538,8 +545,7 @@ static class PotionSyncChecks
         yield return new WaitForSecondsRealtime(2.1f);
         var hud = conn.GetComponent<PotionActivationBar>();
         Check(hud.enabled && Read<Image>(hud, "fill").enabled && Read<Image>(hud, "fill").rectTransform.rect.width > 0, "activation progress");
-        yield return new WaitForEndOfFrame();
-        Capture("activation");
+        yield return Capture("activation");
         yield return new WaitForSecondsRealtime(4.1f);
         Check(Read<TMP_Text>(hud, "caption").text.Contains("Awaiting") && Slot(803).Item.Quantity == 1, "wait for terminal");
         Feed(125, "1|4|1|803|2005|4|10|0|0");
@@ -561,8 +567,7 @@ static class PotionSyncChecks
         Feed(25, "61|Potion use is on cooldown.");
         Check(log.GetChild(log.childCount-1).GetComponent<TMP_Text>().text == "Mana Potion is not ready to use." && !hud.enabled, "named cooldown in chat only");
         yield return null;
-        yield return new WaitForEndOfFrame();
-        Capture("rejection");
+        yield return Capture("rejection");
         yield return new WaitForSecondsRealtime(.4f);
         Feed(125, "1|12|4|803|2005|0|0|0|0");
         Feed(125, "1|13|4|803|2005|1|0|6000|0");

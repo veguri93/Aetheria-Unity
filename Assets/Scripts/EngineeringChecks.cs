@@ -68,8 +68,8 @@ static class EngineeringChecks
     }
     static PublicMetadata Metadata()
     {
-        var raw=File.ReadAllText("Builds/Catalog/public.json");
-        string entity=@"{""id"":11,""name"":""Scout"",""description"":""Fixture"",""kind"":""Creature"",""model"":80001,""modelKey"":""missing"",""iconKey"":null,""mobile"":true,""commands"":255,""abilities"":[{""id"":10000,""rootId"":10000,""target"":""Owner"",""friendly"":true},{""id"":10001,""rootId"":10001,""target"":""Nearest"",""friendly"":false}]}";
+        var raw=File.ReadAllText("Tests/PermanentMetadata.json");
+        string entity=@"{""id"":11,""name"":""Scout"",""description"":""Fixture"",""kind"":""Creature"",""model"":80001,""modelKey"":""missing"",""iconKey"":null,""mobile"":true,""commands"":255,""abilities"":[{""id"":10204,""rootId"":10204,""target"":""Owner"",""friendly"":true},{""id"":10205,""rootId"":10205,""target"":""Nearest"",""friendly"":false}]}";
         string doc=raw.Replace("\"schema\":1","\"schema\":16,\"entities\":["+entity+"]");
         var file=Folder+"fixture.bin";
         File.WriteAllText(file,raw);
@@ -83,7 +83,7 @@ static class EngineeringChecks
         Check(Load(Transfer(doc,2))==null,"unsupported manifest");
         Bad(()=>Load(Transfer(doc.Replace("Nearest","Invalid"))),"invalid target metadata");
         Bad(()=>Load(Transfer(doc.Replace("\"commands\":255","\"commands\":256"))),"mask bounds");
-        Bad(()=>Load(Transfer(doc.Replace("\"rootId\":10000","\"rootId\":99999"))),"skill reference");
+        Bad(()=>Load(Transfer(doc.Replace("\"rootId\":10204","\"rootId\":99999"))),"skill reference");
         Bad(()=>Load(Transfer(raw)),"wrong schema payload");
         io=Transfer(doc);io.GetBuffer()[6]^=1;
         Bad(()=>Load(io),"bad digest");
@@ -97,7 +97,7 @@ static class EngineeringChecks
     static void Test()
     {
         var meta=Metadata();
-        const string baseHash="610BAD924CDE8D64AE39AA35E64EF6A25CBDFBC1DEF1F0270A0E13998C538B11";
+        const string baseHash="AEAE2F012C319D45BF94FEDC54D294A59E469127D37529AB4EE06B5F7F80BDB6";
         Check(meta.CharacterRevision==baseHash && meta.Revision!=baseHash,"140 schema 1 projection verified independently");
         Bad(()=>new ClientPacketReader(new Duplex(new ClientPacket(8,new byte[]{0xc1,0xff}))).ReadPacketAsync().GetAwaiter().GetResult(),"legacy invalid UTF8");
         bool Bit(int i,int b)=>(i & (1<<b))!=0;
@@ -119,8 +119,8 @@ static class EngineeringChecks
         Bad(()=>caps.Classify(152,EntryCapabilities.Stage.Snapshot),"pre-entry command result");
         foreach(string value in new[]{"1|0|7|8|Stay|accepted","1|1|7|8|Stay|unknown","1|1|0|8|Stay|target","1|1|7|0|Attack|accepted","1|1|7|8|fly|accepted"})
             Bad(()=>EngineeringFrame.Decode(P(152,value)),"invalid result "+value);
-        const string availability="1|700|101|9|20|200|77|10000|350|10000,10000,5,9000,7;10001,10001,12,0,14";
-        const string pending="1|pending|77|U,700,101,41|U,701,102,72|10000|10000|900|350";
+        const string availability="1|700|101|9|20|200|77|10204|350|10204,10204,5,9000,7;10205,10205,12,0,14";
+        const string pending="1|pending|77|U,700,101,41|U,701,102,72|10204|10204|900|350";
         foreach(string value in new[]{availability.Replace(",7;",",128;"),availability.Replace("|9|","|21|"),availability.Replace("|77|","|0|"),"1|2|3|4"})
             Bad(()=>EngineeringFrame.Decode(P(153,value)),"invalid availability");
         foreach(string value in new[]{pending.Replace("|350","|901"),pending.Replace(",101,",",0,"),"1|clear|0","2|clear|1",pending+" "})
@@ -134,7 +134,7 @@ static class EngineeringChecks
         Duplex Login()
         {
             const string slots="0,0,0,0,0,0,0,0,0,0,0,0,0,0";
-            var io=new Duplex(P(140,$"1|owner|41|1|legacy|0|0|0|42|race/0/gender/0|0|{slots}|{slots}|{baseHash}"),
+            var io=new Duplex(P(140,$"1|owner|41|1|permanent|0|0|1000|42|race/0/gender/0|0|{slots}|{slots}|{baseHash}"),
                 P(141,"1|41|4|623|479|600|22|9|15|10|102|102|21.8|21.6|0|1.5|0|1.5|0|0|0|2|0.9|2|5|1.5|4902|1|26|22|14|-|0|1|0|1|0|1|0|1"),
                 P(7,"41|Drama||0|500|4|0"),P(134,Spawn(700,101)),P(134,Spawn(701,102,72)),
                 P(148,"1|1|P,41,0,0|0|0|1|"),P(153,availability),P(154,pending),
@@ -154,7 +154,7 @@ static class EngineeringChecks
             mine.Availability.Rows[1].Ms==0 && mine.Availability.Mp==9 && mine.Availability.Next==200,"independent timers");
         Send(153,availability.Replace("700|101","701|102"));
         Check(other.Availability==null,"no foreign readiness");
-        Send(153,"1|700|101|4|20|0|0|0|0|10001,10001,12,0,8");
+        Send(153,"1|700|101|4|20|0|0|0|0|10205,10205,12,0,8");
         Send(153,availability.Replace("|101|","|100|"));
         Check(mine.Availability.Rows.Single().Flags==EngineeringFrame.Block.MP,"replace, reject stale generation");
         var cast=combat.Cast("U",700);
@@ -166,7 +166,7 @@ static class EngineeringChecks
         Check(combat.Cast("U",700)==null,"exit");
         Send(154,pending);
         Check(combat.Cast("U",700)?.Id==77 && events==0,"re-enter");
-        Send(147,"1|2|77|900|U,700,101,41|U,701,102,72|10000|10000|complete|-1|0|0|0|-|-|-|-|-");
+        Send(147,"1|2|77|900|U,700,101,41|U,701,102,72|10204|10204|complete|-1|0|0|0|-|-|-|-|-");
         Send(154,pending);
         Check(combat.Cast("U",700)==null && events==1,"terminal suppresses stale replay");
         Send(4,"72|Luna||1|500|4");
@@ -175,10 +175,10 @@ static class EngineeringChecks
         MonsterManager.Instance.TryGetMonster(901,out var monster);
         Check(player && monster && !reg.CanOrder(mine,"Attack",player,out _,out _) &&
             !reg.CanOrder(mine,"Attack",monster,out _,out _),"unknown life fails closed");
-        Send(154,"1|pending|78|P,72,0,0|M,901,5,0|10000|10000|800|450");
+        Send(154,"1|pending|78|P,72,0,0|M,901,5,0|10204|10204|800|450");
         Check(combat.Cast("P",72)?.Elapsed==350 && !combat.TargetLife(1,901,out _),"player seek does not authorize unknown monster");
         Send(154,"1|clear|78");
-        Send(154,"1|pending|79|M,901,5,0|P,72,0,0|10000|10000|800|300");
+        Send(154,"1|pending|79|M,901,5,0|P,72,0,0|10204|10204|800|300");
         Check(combat.Cast("M",901)?.Elapsed==500 && !combat.TargetLife(0,72,out _),"monster seek does not authorize unknown player");
         Send(154,"1|clear|79");
         Send(154,pending.Replace("|77|","|80|").Replace(",101,",",100,"));
@@ -187,7 +187,7 @@ static class EngineeringChecks
             Check((int)EngineeringFrame.Decode(P(153,availability.Replace(",7;",","+mask+";"))).Rows[0].Flags==mask,"restriction bits "+mask);
         Bad(()=>reg.Receive(P(134,Spawn(998,9).Replace("80001","80002"))),"conflicting template");
         Check(!reg.Find(998),"no incomplete actor");
-        string effect="4000,9,P,41,0,0,10000,10000,0,Root,2,0,All,0,0";
+        string effect="4000,9,P,41,0,0,10204,10204,0,Root,2,0,All,0,0";
         foreach(var actor in new[]{"P,72,0,0","M,901,5,0","U,701,102,72"})
         {
             var k=actor.Split(','); int id=int.Parse(k[1]);
@@ -225,7 +225,7 @@ static class EngineeringChecks
         Check(combat.TargetLife(1,901,out var current) && current==6,"new life");
         Check(!reg.Find(900),"no hidden unit");
         Send(134,Spawn(900,201,72,"Trap"));
-        Send(134,"1|trigger|900|201|10000|0|41|0");
+        Send(134,"1|trigger|900|201|10204|0|41|0");
         Check(reg.Find(900).LastAttempt!=null && events==1,"authorized reveal and trigger");
         Send(134,"1|end|900|201|Spent");Send(134,Spawn(900,201,72,"Trap"));
         Check(!reg.Find(900),"spent trap stays gone");
@@ -246,7 +246,7 @@ static class EngineeringChecks
         Login();
         reg.Receive(P(134,Spawn(991,9)));
         Check(c.Units!=reg && !c.Units.Find(991) && c.Combat.Cast("U",700)?.Id==77,"reconnect and stale session");
-        c.Views.Receive(P(140,"1|owner|41|2|legacy|0|0|0|42|race/0/gender/0|0|0,0,0,0,0,0,0,0,0,0,0,0,0,0|0,0,0,0,0,0,0,0,0,0,0,0,0,0|-"));
+        c.Views.Receive(P(140,"1|owner|41|2|permanent|0|0|1000|42|race/0/gender/0|0|0,0,0,0,0,0,0,0,0,0,0,0,0,0|0,0,0,0,0,0,0,0,0,0,0,0,0,0|-"));
         Check(c.Views.Metadata==null,"wrong base revision still detaches");
         c.enabled=false;
     }

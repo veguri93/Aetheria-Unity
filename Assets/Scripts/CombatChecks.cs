@@ -100,17 +100,17 @@ static class CombatChecks
         Send(88,"ACCEPTED|901|1000|2");Send(25,"56");
         Check(Count()==before+2&&Last().EndsWith("Miss")&&mob.CurrentHp==90,"one basic miss despite 88 and 25");
         before=Count();
-        Event("P|41|P|901|10201|1|1|1|5|15");
+        Event("P|41|P|901|96001|1|1|1|5|15");
         Check(Last().Contains("Vega")&&Last().Contains("Critical hit")&&Last().Contains("Shield block")&&Last().Contains("5 HP / 15 CP"),"PvP crit plus block and same numeric ID as monster");
         Send(25,"3|20|Vega");
         Check(Count()==before+1,"outgoing PvP system echo suppressed");
-        Event("P|72|P|41|10201|1|0|1|0|10");
+        Event("P|72|P|41|96001|1|0|1|0|10");
         Send(25,"19|Luna|10");
         Check(Count()==before+2&&Last().Contains("Luna -> You")&&Last().Contains("0 HP / 10 CP"),"incoming CP-only hit once");
         Check(stats.CurrentCp==40&&health.CurrentHp==100,"no local CP deduction");
         Send(31,"100|100|30|40");
         Check(stats.CurrentCp==30&&Count()==before+2,"31 authoritative CP");
-        Event("P|72|P|901|10201|0|0|0|0|0");
+        Event("P|72|P|901|96001|0|0|0|0|0");
         Check(Last().Contains("Luna -> Vega")&&Last().Contains("Miss"),"remote PvP miss");
         Event("P|72|M|901|0|1|0|0|4|0");Send(32,"901|86|100");
         Check(Last().Contains("Luna -> Goblin")&&!Attack()&&!mob.HasLocalAggro&&mob.CurrentHp==86,"remote player strike without false aggression");
@@ -133,7 +133,7 @@ static class CombatChecks
         Check(Count()==before+3,"identical repeated attacks");
         for(int i=0;i<3;i++){Send(12,$"901|20000|2|{84-i*2}|100");Event("P|72|M|901|10205|1|0|0|2|0");}
         Check(Count()==before+6&&Last().Contains("#10205")&&mob.CurrentHp==80,"periodic 12 before 127 with repeated amounts");
-        for(int i=0;i<3;i++){Event("P|41|P|72|10201|1|0|0|4|0");Send(25,"3|4|Luna");}
+        for(int i=0;i<3;i++){Event("P|41|P|72|96001|1|0|0|4|0");Send(25,"3|4|Luna");}
         Check(Count()==before+9,"multi-hit PvP preserves all events");
         Send(25,"61|Other system text");
         Check(Count()==before+10,"unrelated system message preserved");
@@ -141,7 +141,7 @@ static class CombatChecks
         foreach(string bad in new[]{"P|0|M|901|0|1|0|0|1|0","M|901|M|901|0|1|0|0|2|0","M|901|P|72|1|1|0|0|4|0","P|41|P|72|2|2|0|0|0|0","P|41|P|72|2|1|0|0|-2|0","P|41|P|72|2|1|0|0|2147483648|0","P|41|M|901|0|0|0|0|1|0","U|41|M|901|0|1|0|0|3|0","P|41|M|901|0|1|0|0|1|0|extra"}) Event(bad);
         Check(Count()==before,"malformed or unsupported feedback ignored");
         Send(5,"901");
-        Event("P|41|P|901|10201|1|0|0|8|0");Event("P|901|P|41|10201|1|0|0|8|0");
+        Event("P|41|P|901|96001|1|0|0|8|0");Event("P|901|P|41|96001|1|0|0|8|0");
         Check(Count()==before,"departed player never aliases same-ID monster");
         Send(12,"901|20000|80|0|100");Event("P|72|M|901|10205|1|0|0|80|0");
         Check(mob.IsDead&&Count()==before+1&&Last().Contains("80 HP")&&!Attack(),"lethal skill delivered after death snapshot");

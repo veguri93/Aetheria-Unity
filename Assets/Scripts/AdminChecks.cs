@@ -297,7 +297,7 @@ internal static class AdminChecks
         Answer("online","{\"page\":1,\"more\":false,\"rows\":[{\"name\":\"Elara\",\"sessionId\":500,\"level\":42}]}");
         Pick("Elara    /    Lv.");
         Answer("inspect","{\"id\":78,\"name\":\"Elara\"}");
-        const string online="{\"id\":78,\"section\":\"general\",\"online\":true,\"content\":{\"name\":\"Elara\",\"race\":\"Human\",\"gender\":\"Female\",\"level\":42,\"classId\":0,\"className\":\"Human Warrior\",\"access\":0,\"accountId\":62,\"xp\":80124,\"sp\":850,\"banned\":false,\"muteMs\":0,\"position\":{\"x\":1,\"y\":2,\"z\":3,\"rotationY\":0},\"guild\":{\"name\":\"Knights\",\"role\":\"Member\"},\"stats\":{\"might\":32,\"pAtk\":455},\"resources\":{\"hp\":833,\"mp\":205,\"cp\":180}}}",offline="{\"id\":78,\"section\":\"general\",\"online\":false,\"content\":{\"name\":\"Elara\",\"race\":\"Human\",\"gender\":\"Female\",\"level\":42,\"classId\":0,\"className\":\"Human Warrior\",\"access\":0,\"accountId\":62,\"xp\":80124,\"sp\":850,\"banned\":false,\"muteMs\":0,\"position\":{\"x\":1,\"y\":2,\"z\":3,\"rotationY\":0},\"guild\":{\"name\":\"Knights\",\"role\":\"Member\"},\"stats\":null,\"resources\":null}}",self="{\"id\":42,\"section\":\"general\",\"online\":true,\"content\":{\"name\":\"Tester\",\"race\":\"Human\",\"gender\":\"Female\",\"level\":42,\"classId\":0,\"className\":\"Human Warrior\",\"access\":3,\"accountId\":75,\"xp\":80124,\"sp\":850,\"banned\":false,\"muteMs\":0,\"position\":{\"x\":1,\"y\":2,\"z\":3,\"rotationY\":0},\"guild\":{\"name\":\"Knights\",\"role\":\"Member\"},\"stats\":{\"might\":32,\"pAtk\":455},\"resources\":{\"hp\":833,\"mp\":205,\"cp\":180}}}";
+        const string online="{\"id\":78,\"section\":\"general\",\"online\":true,\"content\":{\"name\":\"Elara\",\"race\":\"Human\",\"gender\":\"Female\",\"level\":42,\"classId\":1000,\"className\":\"Human Fighter\",\"access\":0,\"accountId\":62,\"xp\":80124,\"sp\":850,\"banned\":false,\"muteMs\":0,\"position\":{\"x\":1,\"y\":2,\"z\":3,\"rotationY\":0},\"guild\":{\"name\":\"Knights\",\"role\":\"Member\"},\"stats\":{\"might\":32,\"pAtk\":455},\"resources\":{\"hp\":833,\"mp\":205,\"cp\":180}}}",offline="{\"id\":78,\"section\":\"general\",\"online\":false,\"content\":{\"name\":\"Elara\",\"race\":\"Human\",\"gender\":\"Female\",\"level\":42,\"classId\":1000,\"className\":\"Human Fighter\",\"access\":0,\"accountId\":62,\"xp\":80124,\"sp\":850,\"banned\":false,\"muteMs\":0,\"position\":{\"x\":1,\"y\":2,\"z\":3,\"rotationY\":0},\"guild\":{\"name\":\"Knights\",\"role\":\"Member\"},\"stats\":null,\"resources\":null}}",self="{\"id\":42,\"section\":\"general\",\"online\":true,\"content\":{\"name\":\"Tester\",\"race\":\"Human\",\"gender\":\"Female\",\"level\":42,\"classId\":1000,\"className\":\"Human Fighter\",\"access\":3,\"accountId\":75,\"xp\":80124,\"sp\":850,\"banned\":false,\"muteMs\":0,\"position\":{\"x\":1,\"y\":2,\"z\":3,\"rotationY\":0},\"guild\":{\"name\":\"Knights\",\"role\":\"Member\"},\"stats\":{\"might\":32,\"pAtk\":455},\"resources\":{\"hp\":833,\"mp\":205,\"cp\":180}}}";
         Answer("character",online);
         Check(Has("Account #62") && Has("833") && Has("455"),"online profile");
         yield return new WaitForEndOfFrame();Capture("Profile");
@@ -392,7 +392,7 @@ internal static class AdminChecks
         Check(!Find("Delete runtime instance"),"no generation no action");
         Click("Character");Check(Has("Target: Elara"),"NPC selection leaves character pinned");
         Click("Database");
-        const string directory="{\"page\":1,\"total\":30,\"online\":1,\"matches\":11,\"more\":true,\"rows\":[{\"id\":78,\"name\":\"Elara\",\"race\":\"Human\",\"gender\":\"Female\",\"level\":42,\"classId\":0,\"className\":\"Human Warrior\",\"access\":0,\"online\":true,\"lastLogin\":null}]}";
+        const string directory="{\"page\":1,\"total\":30,\"online\":1,\"matches\":11,\"more\":true,\"rows\":[{\"id\":78,\"name\":\"Elara\",\"race\":\"Human\",\"gender\":\"Female\",\"level\":42,\"classId\":1000,\"className\":\"Human Fighter\",\"access\":0,\"online\":true,\"lastLogin\":null}]}";
         Answer("directory",directory);Check(Has("Registered 30") && Has("Online 1"),"authorized counts");
         yield return new WaitForEndOfFrame();Capture("Database");
         Click("Next");Check(Sent("|directory all name asc 2"),"directory pagination");Answer("directory",directory.Replace("\"page\":1","\"page\":2"));
@@ -416,8 +416,8 @@ internal static class AdminChecks
         Click("Equipment");Answer("character","{\"id\":78,\"section\":\"equipment\",\"online\":true,\"content\":{\"page\":1,\"more\":false,\"rows\":[{\"objectId\":551,\"itemId\":1001,\"name\":\"Iron Sword\",\"quantity\":1,\"enchantLevel\":0,\"equipped\":true,\"slot\":\"Weapon\",\"protectedQuest\":false}]}}");Check(Has("Weapon"),"equipment page");
         Click("Warehouse");Answer("character","{\"id\":78,\"section\":\"warehouse\",\"online\":true,\"content\":{\"page\":1,\"more\":false,\"rows\":[{\"objectId\":551,\"itemId\":1001,\"name\":\"Iron Sword\",\"quantity\":1,\"enchantLevel\":0,\"equipped\":false,\"slot\":\"None\",\"protectedQuest\":false}]}}");Check(Has("551"),"warehouse page");
         Click("Quests");Answer("character","{\"id\":78,\"section\":\"quests\",\"online\":true,\"content\":{\"page\":1,\"more\":false,\"rows\":[{\"questId\":5,\"stage\":2,\"status\":\"Completed\",\"variablesJson\":\"{}\"}]}}");Check(Has("Completed"),"quests page");
-        Click("Effects");Answer("character","{\"id\":78,\"section\":\"effects\",\"online\":true,\"content\":{\"page\":1,\"more\":false,\"rows\":[{\"kind\":\"abnormal\",\"skillId\":10002,\"remainingMs\":null}]}}");Check(Has("abnormal"),"effects page");
-        Click("Skills");Answer("character","{\"id\":78,\"section\":\"skills\",\"online\":true,\"content\":{\"page\":1,\"more\":false,\"rows\":[{\"id\":10001,\"root\":10001,\"name\":\"Fixture\",\"rank\":1,\"permanent\":true,\"automatic\":false,\"temporary\":true,\"effective\":true}]}}");Check(Has("temporary"),"skills page");
+        Click("Effects");Answer("character","{\"id\":78,\"section\":\"effects\",\"online\":true,\"content\":{\"page\":1,\"more\":false,\"rows\":[{\"kind\":\"abnormal\",\"skillId\":10200,\"remainingMs\":null}]}}");Check(Has("abnormal"),"effects page");
+        Click("Skills");Answer("character","{\"id\":78,\"section\":\"skills\",\"online\":true,\"content\":{\"page\":1,\"more\":false,\"rows\":[{\"id\":10205,\"root\":10205,\"name\":\"Fixture\",\"rank\":1,\"permanent\":true,\"automatic\":false,\"temporary\":true,\"effective\":true}]}}");Check(Has("temporary"),"skills page");
         int skillId=metadata.Skills.Keys.First();
         Click("Give Skill");Input("skillSearch",skillId.ToString());Click("Search");Click("Entry");
         yield return new WaitForEndOfFrame();Capture("GrantSkill");
@@ -443,13 +443,13 @@ internal static class AdminChecks
         Check(!Find("Entry"),"no removal of non-permanent skill");
         Click("Change Sex");Input("reason","Test identity");Click("Change gender");Click("Confirm");Answer("character",online);
         Check(Sent("|gender 78 Male Test identity"),"gender ID request");Answer("gender","{\"characterId\":78,\"online\":true,\"reselect\":false}");Answer("character",online.Replace("Female","Male"));
-        Click("Set Class");Input("classFilter","Vanguard");Click("Filter classes");
-        Input("reason","Fixture branch");Pick("Vanguard   #1");Click("Confirm");Answer("character",online);
-        Check(Sent("|class 78 1 Fixture branch"),"active class by ID");
-        Answer("class","null");Answer("character",online.Replace("Human Warrior","Vanguard").Replace("\"classId\":0","\"classId\":1"));
-        Check(Has("Vanguard"),"profile refresh after class mutation");
+        Click("Set Class");Input("classFilter","Paladin");Click("Filter classes");
+        Input("reason","Fixture branch");Pick("Paladin   #1010");Click("Confirm");Answer("character",online);
+        Check(Sent("|class 78 1010 Fixture branch"),"active class by ID");
+        Answer("class","null");Answer("character",online.Replace("Human Fighter","Paladin").Replace("\"classId\":1000","\"classId\":1010"));
+        Check(Has("Paladin"),"profile refresh after class mutation");
         yield return new WaitForSecondsRealtime(10.1f);
-        Check(session.Request("class 78 1 Test"),"class validation request");
+        Check(session.Request("class 78 1010 Test"),"class validation request");
         session.Receive(Reply(++seq,"class","null","skill-unverified",session.Operation));Draw();
         Check(session.Busy && Sent("1|"+(seq+1)+"|character 78 general"),"unverified class requests inspection");
         Answer("character",online);Answer("character",skillsJson);

@@ -35,7 +35,7 @@ public class LoginManager : MonoBehaviour
     private bool requestEngineering = true;
     private bool Engineering => requestEngineering && requestOwnedEntities && requestCombatPresentation;
     private PublicMetadata metadata;
-    private CharacterCatalog Catalog => metadata?.Active ?? CharacterCatalog.Legacy;
+    private CharacterCatalog Catalog => metadata?.Active;
     public bool UseLegacyGameServerLogin => useLegacyGameServerLogin;
 
     private Button loginButton;
@@ -405,7 +405,7 @@ public class LoginManager : MonoBehaviour
             {
                 if (!budget.CanSelect || (!budget.CanCreate && roster.Length == 0))
                     throw new LoginRejectedException("Character request limit reached. Please sign in again.");
-                if (createCharacterButton) createCharacterButton.interactable = budget.CanCreate && Catalog.Choices.Count > 0;
+                if (createCharacterButton) createCharacterButton.interactable = budget.CanCreate && Catalog?.Choices.Count > 0;
                 var choice = new TaskCompletionSource<(CharacterSummary selection, CharacterDraft draft)>(
                     TaskCreationOptions.RunContinuationsAsynchronously);
                 characterChoice = choice;
@@ -536,7 +536,7 @@ public class LoginManager : MonoBehaviour
             var character = characters[i];
             var button = SelectionRow(content, character.Name, i, 72, out var row, out var background);
             Column(row, "Name and level", character.Name + "\nLevel " + character.Level, 0, .52f);
-            Column(row, "Character details", character.Race + " " + character.Gender + "\n" + Catalog.Title(character.ClassId), .52f, 1);
+            Column(row, "Character details", character.Race + " " + character.Gender + "\n" + (Catalog?.Title(character.ClassId) ?? "Class " + character.ClassId), .52f, 1);
             if (preferredName == null ? i == 0 : string.Equals(character.Name, preferredName, StringComparison.OrdinalIgnoreCase))
             {
                 HighlightCharacter(character, background);
@@ -552,7 +552,7 @@ public class LoginManager : MonoBehaviour
         }
         createCharacterButton = ActionButton(panel, "Create Character", 1);
         Place((RectTransform)createCharacterButton.transform, -42, -209, 184, 52);
-        createCharacterButton.onClick.AddListener(() => { if (CurrentRoster() && CanChoose && createCharacterButton.interactable && Catalog.Choices.Count != 0) ShowCreation(); });
+        createCharacterButton.onClick.AddListener(() => { if (CurrentRoster() && CanChoose && createCharacterButton.interactable && Catalog?.Choices.Count > 0) ShowCreation(); });
         enterButton = ActionButton(panel, "Select Character", 1);
         Place((RectTransform)enterButton.transform, 151, -209, 190, 52);
         enterButton.interactable = highlightedCharacter != null;
@@ -702,8 +702,8 @@ public class LoginManager : MonoBehaviour
         selectedRow = background;
         background.color = new Color(.43f, .33f, .16f);
         highlightedCharacter = character;
-        classPath.text = Catalog.PathLabel(character.ClassId);
-        preview.Show(character.Race, character.Gender, character.ClassId, Catalog.Body(character.Race, character.Gender));
+        classPath.text = Catalog?.PathLabel(character.ClassId) ?? "";
+        preview.Show(character.Race, character.Gender, character.ClassId, Catalog?.Body(character.Race, character.Gender));
     }
 
     private void Column(RectTransform row, string title, string value, float left, float right)

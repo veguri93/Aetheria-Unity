@@ -44,7 +44,7 @@ static class QuestInventoryChecks
     static ClientPacket P(ushort id,string text)=>new(id,Encoding.UTF8.GetBytes(text));
     static PublicMetadata Catalog()
     {
-        string raw=File.ReadAllText("Builds/Catalog/public.json").Replace("\"schema\":1","\"schema\":16,\"entities\":[]");
+        string raw=File.ReadAllText("Tests/PermanentMetadata.json").Replace("\"schema\":1","\"schema\":16,\"entities\":[]");
         using var doc=JsonDocument.Parse(raw);
         var items=doc.RootElement.GetProperty("items");
         string Add(JsonElement row)
