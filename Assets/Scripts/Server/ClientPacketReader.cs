@@ -35,6 +35,7 @@ public class ClientPacketReader
         ushort packetType = System.BitConverter.ToUInt16(lengthBuffer, 0);
         if (packetType >= 122 && packetType <= 125 && (length < 3 || length > 4096))
             throw new InvalidDataException("Invalid potion frame length.");
+        if(packetType==158 && (length<=2 || length>514)) throw new InvalidDataException("Invalid projectile length.");
         if(packetType==156 && (length<=2 || length>16386)) throw new InvalidDataException("Invalid panel frame length.");
         byte[] data = new byte[length - 2];
         await ReadExactlyAsync(data, data.Length).ConfigureAwait(false);

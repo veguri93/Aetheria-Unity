@@ -16,6 +16,18 @@ MonoBehaviour:
   icons:
   - key: iron_ward
     sprite: {fileID: 21300000, guid: 52a7d767579462041bbd5ccf9aa637f8, type: 3}
+  - key: battle_resolve
+    sprite: {fileID: 21300000, guid: 5ae6b7f34c1ea524f8872867473848b4, type: 3}
+  - key: swiftflight
+    sprite: {fileID: 21300000, guid: 72b8dec693319ef4d9e8d29cb7c10e54, type: 3}
+  - key: arcane_resistance
+    sprite: {fileID: 21300000, guid: 9f1084c068c4aa440b00de6aa7e0b840, type: 3}
+  - key: martial_mastery
+    sprite: {fileID: 21300000, guid: 7a8fc4139db498d4fb0488c7c93321be, type: 3}
+  - key: inner_reservoir
+    sprite: {fileID: 21300000, guid: c52c72803b0ec9945aea85a12ab930ad, type: 3}
+  - key: vitality
+    sprite: {fileID: 21300000, guid: 54c6e0d21e2a9c7449034ed687181d4b, type: 3}
   animations: []
   visuals:
   - key: iron_ward
@@ -26,3 +38,27 @@ MonoBehaviour:
     stage: 1
     prefab: {fileID: 1522399816541336326, guid: 99fc7896d0eaaf940a12333e31e37c54, type: 3}
     seconds: 1.5
+  - key: battle_resolve
+    stage: 0
+    prefab: {fileID: 1863979508581902331, guid: 602b4f2df6aa761469b380f9a0685b22, type: 3}
+    seconds: 1.5
+  - key: battle_resolve
+    stage: 1
+    prefab: {fileID: 6670743656097435547, guid: 3edb0bfee01b37e469a8ce28441f1000, type: 3}
+    seconds: 1.5
+  - key: swiftflight
+    stage: 0
+    prefab: {fileID: 4019558715600777644, guid: 13519b393d872e2409ab72bc57eb03bf, type: 3}
+    seconds: 0.8
+  - key: swiftflight
+    stage: 4
+    prefab: {fileID: 3067934826756040685, guid: e39c20e0df454134eb864166fac34152, type: 3}
+    seconds: 3
+  - key: swiftflight
+    stage: 1
+    prefab: {fileID: 6123602539395240052, guid: 7fdfabce0b8dd21418caa3fed3bd465a, type: 3}
+    seconds: 0.21
+  - key: swiftflight
+    stage: 2
+    prefab: {fileID: 4702855406905994739, guid: e0e6487b8f2db1f4a8b4c503cb526755, type: 3}
+    seconds: 0.38

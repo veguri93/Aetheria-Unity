@@ -91,7 +91,26 @@ internal sealed class CombatSession
     internal readonly CombatCues Cues=new();
     internal State Status(string kind,int id)=>states.TryGetValue((kind,id),out var s)?s:null;
     internal ActionEvent Cast(string kind,int id)=>casts.TryGetValue((kind,id),out var a)?a:null;
+    readonly ProjectileViews shots = new();
     internal CombatSession(int owner) {Owner=owner;local=("P",owner);}
+    internal void Relocated(int session)
+    {
+        shots.Forget(("P",session));
+        Cues.Visuals.Forget(("P",session));
+    }
+    bool Matches(Actor actor) => !dead.Contains(actor.Key) && !Obsolete(actor) &&
+        life.TryGetValue(actor.Key,out var generation) && generation==actor.Life &&
+        (actor.Kind=="U" || confirmed.Contains(actor.Key));
+
+    void Projectile(ProjectileFrame f)
+    {
+        if (!f.Launch) { shots.End(f.Id); return; }
+        if (!Matches(f.Source) || !Matches(f.Target)) return;
+        if (actions.TryGetValue(f.Id,out var a) &&
+            (a.Skill!=f.Skill || a.Root!=f.Root || !a.Source.Equals(f.Source) ||
+             !a.Target.Equals(f.Target) || a.Kind is "cancel" or "interrupt")) return;
+        shots.Launch(f,Resolve(f.Source.Key),Resolve(f.Target.Key),PotionSession.Now);
+    }
     static BuffBarUI Bar=>UnityEngine.Object.FindAnyObjectByType<BuffBarUI>(FindObjectsInactive.Include);
     internal static Component Resolve(Key key)=>key.Item1=="U"?OwnedRegistry.Current?.Find(key.Item2):
         MonsterFeedbackPacketHandler.Resolve(key.Item1,key.Item2) as Component;
@@ -103,6 +122,7 @@ internal sealed class CombatSession
         if(this!=Current) return;
         switch(packet.Type)
         {
+            case 158: Projectile(ProjectileFrame.Parse(packet)); break;
             case 147: Publish(CombatWire.Event(packet)); break;
             case 148:
                 var state=wire.Page(packet);
@@ -151,6 +171,7 @@ internal sealed class CombatSession
             }
         }
         if(casts.Remove(key,out var cast)) Cues.End(cast);
+        shots.Forget(key);
         Cues.Forget(key);
         if(key==local)
         {
@@ -258,6 +279,12 @@ internal sealed class CombatSession
             a.Private=false;
             a.HP=a.MP=a.CP=a.Absorbed=a.Shield=0;
         }
+        if(a.Kind is "interrupt" or "cancel") shots.Interrupted(a.Id);
+        else if(a.Kind is "physical" or "magic")
+        {
+            if(a.Hit) shots.Hit(a.Id,PotionSession.Now);
+            else shots.End(a.Id);
+        }
         Cues.Emit(a,gone?null:source,down?null:target,Owner);
         if(a.Lethal && victim.Item1!="X" && victim!=local) Death(victim.Item1,victim.Item2);
     }
@@ -292,6 +319,7 @@ internal sealed class CombatSession
         }
         foreach(var key in expired)
             if(casts.Remove(key,out var cast)) Cues.End(cast);
+        shots.Tick(now);
         Cues.Visuals.Tick(now);
         Cues.UpdatePreview();
     }
@@ -306,6 +334,7 @@ internal sealed class CombatSession
     }
     internal void Clear()
     {
+        shots.Clear();
         Cues.Clear();
         states.Clear(); casts.Clear(); life.Clear(); dead.Clear(); retired.Clear(); confirmed.Clear(); revisions.Clear();
         actions.Clear(); recent.Clear(); terminal.Clear(); results.Clear(); Mask=0;

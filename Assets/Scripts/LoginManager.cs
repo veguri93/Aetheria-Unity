@@ -33,6 +33,8 @@ public class LoginManager : MonoBehaviour
     private bool requestOwnedEntities = true;
     [SerializeField, Tooltip("Disable for pre-Phase 16 servers. Requires 133 and 146.")]
     private bool requestEngineering = true;
+    [SerializeField, Tooltip("Enable for servers supporting projectile packets 157/158. Requires 146.")]
+    private bool requestProjectiles;
     private bool Engineering => requestEngineering && requestOwnedEntities && requestCombatPresentation;
     private PublicMetadata metadata;
     private CharacterCatalog Catalog => metadata?.Active;
@@ -396,7 +398,8 @@ public class LoginManager : MonoBehaviour
             var budget = new SelectionBudget(new EntryCapabilities(potionSync, monsterSync, skillPoints: true,
                 views: requestViews && (!requestMetadata || snapshot != null),
                 training: requestTraining && (!requestMetadata || snapshot != null),
-                presentation: requestCombatPresentation, units: requestOwnedEntities, engineering: Engineering && (!requestMetadata || snapshot?.Schema==16)), Catalog);
+                presentation: requestCombatPresentation, units: requestOwnedEntities, engineering: Engineering && (!requestMetadata || snapshot?.Schema==16),
+                projectiles: requestProjectiles), Catalog);
             var characters = await SecureCharacterClient.ListAsync(session.Stream, deadline.Token, budget);
             if (admittedSession != session) return;
             deadline.CancelAfter(Timeout.Infinite);

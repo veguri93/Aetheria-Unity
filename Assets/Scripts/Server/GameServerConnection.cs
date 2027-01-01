@@ -378,7 +378,7 @@ public class GameServerConnection : MonoBehaviour
                 if (ownerPose.Accept(pose))
                 {
                     if(pose.Kind is PoseKind.Teleport or PoseKind.Respawn)
-                        CombatSession.Current?.Cues.Visuals.Forget(("P",pose.SessionId));
+                        CombatSession.Current?.Relocated(pose.SessionId);
                     local.SetSpawnPosition(new Vector3(pose.X, pose.Y, pose.Z), pose.Yaw);
                 }
             }

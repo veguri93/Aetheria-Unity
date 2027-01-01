@@ -48,7 +48,7 @@ internal sealed class CombatCues
     }
     internal void Resume(ActionEvent a,Component source)
     {
-        Visuals.Action(a,source,null,Metadata(a.Skill).Text("vfxKey"));
+        Visuals.Action(a,source,CombatSession.Resolve(a.Target.Key),Metadata(a.Skill).Text("vfxKey"));
         // Seek a compatible clip without publishing a new start, sound or impact.
         var animator=source.GetComponentInChildren<Animator>();
         int hash=Animator.StringToHash("Base Layer.Casting");

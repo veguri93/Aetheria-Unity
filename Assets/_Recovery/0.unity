@@ -164414,6 +164414,7 @@ MonoBehaviour:
   requestCombatPresentation: 1
   requestOwnedEntities: 1
   requestEngineering: 1
+  requestProjectiles: 1
   loginArtwork: {fileID: 0}
   serverArtwork: {fileID: 0}
   characterArtwork: {fileID: 0}

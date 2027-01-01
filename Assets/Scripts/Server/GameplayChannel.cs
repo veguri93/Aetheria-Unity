@@ -7,11 +7,11 @@ using System.Threading.Tasks;
 // Immutable for the selection, entry and gameplay lifetime of one TLS session.
 internal readonly struct EntryCapabilities
 {
-    private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133, Views = 139, Training = 142, Presentation = 146, Engineering = 150 }
-    private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units, Option.Views, Option.Training, Option.Presentation, Option.Engineering };
-    internal readonly bool Potions, Monsters, SkillPoints, Views, Training, Presentation, Units, Engineering;
+    private enum Option : ushort { Potions = 122, Combat = 126, SkillPoints = 128, Effects = 130, Units = 133, Views = 139, Training = 142, Presentation = 146, Engineering = 150, Projectiles = 157 }
+    private static readonly Option[] Order = { Option.Combat, Option.Effects, Option.Potions, Option.SkillPoints, Option.Units, Option.Views, Option.Training, Option.Presentation, Option.Engineering, Option.Projectiles };
+    internal readonly bool Potions, Monsters, SkillPoints, Views, Training, Presentation, Units, Engineering, Projectiles;
 
-    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false, bool views = false, bool training = false, bool presentation = false, bool units = false, bool engineering = false)
+    internal EntryCapabilities(bool potions, bool monsters, bool skillPoints = false, bool views = false, bool training = false, bool presentation = false, bool units = false, bool engineering = false, bool projectiles = false)
     {
         Potions = potions;
         Monsters = monsters;
@@ -21,6 +21,7 @@ internal readonly struct EntryCapabilities
         Presentation = presentation;
         Units = units;
         Engineering = engineering && units && presentation;
+        Projectiles = projectiles && presentation;
     }
 
     private bool Enabled(Option option) => option switch
@@ -29,6 +30,7 @@ internal readonly struct EntryCapabilities
         Option.Combat or Option.Effects => Monsters,
         Option.SkillPoints => SkillPoints,
         Option.Engineering => Engineering,
+        Option.Projectiles => Projectiles,
         Option.Units => Units,
         Option.Views => Views,
         Option.Training => Training,
@@ -57,6 +59,7 @@ internal readonly struct EntryCapabilities
             case 153 when Engineering:
             case 154 when Engineering: return Route.Engineering;
             case 134 when Units: return Route.Unit;
+            case 158 when Projectiles:
             case 147 when Presentation:
             case 148 when Presentation:
             case 149 when Presentation && stage!=Stage.Snapshot:
@@ -236,6 +239,7 @@ internal sealed class GameplayChannel : IDisposable
                 else
                 {
                     var route = requested.Classify(frame.Type, stage);
+                    if(frame.Type==158) ProjectileFrame.Parse(frame);
                     if(route==EntryCapabilities.Route.Engineering) EngineeringFrame.Decode(frame);
                     if(route==EntryCapabilities.Route.Unit) OwnedFrame.Decode(frame);
                     if(status!=null && stage==EntryCapabilities.Stage.Snapshot)

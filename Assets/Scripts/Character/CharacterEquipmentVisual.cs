@@ -214,6 +214,17 @@ public class CharacterEquipmentVisual : MonoBehaviour
         if (TryGetComponent<RemotePlayer>(out var remote)) remote.BindAnimator(humanAnimator);
     }
 
+    internal Transform WeaponGrip
+    {
+        get
+        {
+            if(attached[5] && attached[5].activeInHierarchy) return attached[5].transform;
+            foreach(var weapon in _weapons)
+                if(weapon.Model && weapon.Model.activeInHierarchy) return weapon.Model.transform;
+            return null;
+        }
+    }
+
     private GameObject FindWeapon(int templateId)
     {
         if (templateId == 0) return null;

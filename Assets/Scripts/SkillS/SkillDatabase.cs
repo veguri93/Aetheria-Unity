@@ -20,7 +20,7 @@ public class SkillDatabase : ScriptableObject
         [Tooltip("Optional race/N/gender/N appearance key")] public string body;
         [Tooltip("Optional metadata weaponType")] public string weapon;
     }
-    public enum Stage { Cast, Release, Impact, Persistent }
+    public enum Stage { Cast, Release, Impact, Persistent, Projectile }
     [Serializable] public sealed class Visual
     {
         public string key;
