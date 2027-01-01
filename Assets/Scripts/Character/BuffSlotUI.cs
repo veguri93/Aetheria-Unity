@@ -68,7 +68,7 @@ public class BuffSlotUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
 
         if (_icon != null)
         {
-            RegistryDisplay.Bind(_icon, icon, skillId);
+            RegistryDisplay.Bind(_icon, icon, 0);
         }
 
         if (_durationOverlay != null)

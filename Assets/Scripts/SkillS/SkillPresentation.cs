@@ -7,10 +7,11 @@ using UnityEngine;
 internal static class SkillPresentation
 {
     internal static string Name(int id) => EquipmentDetails.Catalog is PublicMetadata data && data.Skills.TryGetValue(id,out var row)
-        ? row.Text("name") : "Skill #"+id;
+        ? row.Text("name")+"  Lv. "+row.GetProperty("skillLevel") : "Unknown skill";
+    internal static string Seconds(int ms) => (ms/1000m).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture)+" sec";
     internal static string Book(int id) => id==0 ? "None" : (EquipmentDetails.Item(id).Text("name") ?? "Item")+" #"+id;
     internal static string Operation(string value) => value switch {
-        "P"=>"Passive","T"=>"Toggle","A1"=>"Physical","A2"=>"Magical",_=>value
+        "P"=>"Passive","T"=>"Toggle","A1"=>"Active / Physical","A2"=>"Active / Magical","C"=>"Continuous",_=>value
     };
     internal static string Ownership(int id)
     {
@@ -36,10 +37,12 @@ internal static class SkillPresentation
             Add($"{area.Text("shape")} - {area.Text("targets")}, radius {area.GetProperty("radius")}, angle {area.GetProperty("angle")}, max {area.GetProperty("maxTargets")}");
         if(row.Text("operateType")!="P")
         {
-            Add($"Range {row.GetProperty("castRange")} / Base cast {row.GetProperty("hitTimeMs")} ms");
-            Add($"Base reuse {row.GetProperty("reuseDelayMs")} ms");
-            Add($"MP start {row.GetProperty("mpInitialConsume")} / cost {row.GetProperty("mpConsume")}");
-            if(row.GetProperty("mpConsumeTimeMs").GetInt32()>0) Add($"MP interval {row.GetProperty("mpConsumeTimeMs")} ms");
+            Add($"Range {row.GetProperty("castRange")} / Base cast {Seconds(row.GetProperty("hitTimeMs").GetInt32())}");
+            Add("Base cooldown "+Seconds(row.GetProperty("reuseDelayMs").GetInt32()));
+            if(row.GetProperty("mpInitialConsume").GetInt32()>0) Add("Initial MP "+row.GetProperty("mpInitialConsume"));
+            Add("MP cost "+row.GetProperty("mpConsume"));
+            int interval=row.GetProperty("mpConsumeTimeMs").GetInt32();
+            if(interval>0) Add("MP interval "+Seconds(interval));
         }
         var req=row.GetProperty("requirements");
         if(req.Text("weaponType")!="None") Add("Weapon: "+req.Text("weaponType"));
@@ -50,20 +53,22 @@ internal static class SkillPresentation
             Add($"{mod.Text("stat")} {mod.Text("operation")} {mod.GetProperty("value")}");
         foreach(var effect in row.GetProperty("effects").EnumerateArray())
         {
-            var parts=effect.GetProperty("parameters").EnumerateObject().Select(p=>
-                p.Name+" "+p.Value+(p.Name is "duration" or "tickInterval" ? " ms":""));
+            var parts=effect.GetProperty("parameters").EnumerateObject()
+                .Where(p=>p.Name is "duration" or "tickInterval")
+                .Select(p=>int.TryParse(p.Value.ToString(),out var ms) && ms>=0 ?
+                    (p.Name=="duration"?"duration ":"every ")+Seconds(ms):"");
             Add((effect.Text("name")+"  "+string.Join(", ",parts)).Trim());
         }
         if(PublicMetadata.Optional(row,"previousSkillId") is int prev) Add("Previous: "+Name(prev));
         if(PublicMetadata.Optional(row,"requiresSkillId") is int required) Add("Requires: "+Name(required));
-        Add($"Skill #{id} / Root #{row.GetProperty("rootId")}");
         return string.Join("\n",lines);
     }
 
     internal static string OfferText(TrainingSession.Offer o)
     {
         string label=o.Current==0?"Learn":"Upgrade";
-        string text=$"{label} {Name(o.Id)}  #{o.Id}   Rank {o.Current} > {o.Rank}\nLevel {o.Level}   /   {o.Cost} SP";
+        string rank=o.Current==0?$"Rank {o.Rank}":$"Rank {o.Current} > {o.Rank}";
+        string text=$"{label} {Name(o.Id)}   {rank}\nCharacter level {o.Level}   /   {o.Cost} SP";
         if(o.Book>0) text+="\nBook: "+Book(o.Book);
         if(o.Previous>0) text+="\nPrevious: "+Name(o.Previous);
         if(o.Prerequisite>0) text+="\nRequires: "+Name(o.Prerequisite);

@@ -209,6 +209,19 @@ internal sealed class PublicMetadata
         }
     }
 
+    internal static bool ValidSkillKey(string key)
+    {
+        if(string.IsNullOrEmpty(key) || key.Length>128) return false;
+        for(int i=0;i<key.Length;i++)
+        {
+            char c=key[i];
+            if(c>='a' && c<='z' || c>='A' && c<='Z' || c>='0' && c<='9' ||
+                i>0 && (c=='_' || c=='-')) continue;
+            return false;
+        }
+        return true;
+    }
+
     void ValidateTables()
     {
         foreach (var row in Items.Values)
@@ -236,6 +249,11 @@ internal sealed class PublicMetadata
         }
         foreach (var row in Skills.Values)
         {
+            foreach(string field in new[]{"iconKey","animationKey","vfxKey"})
+                if(row.Text(field) is string key) Require(ValidSkillKey(key));
+            if(row.Text("description") is string description)
+                Require(!string.IsNullOrWhiteSpace(description) && !description.Any(char.IsControl) &&
+                    Encoding.UTF8.GetByteCount(description)<=4096);
             Fields(row,"?description ?iconKey ?animationKey ?vfxKey soperateType sskillType stargetType ncastRange impInitialConsume impConsume impConsumeTimeMs ihitTimeMs ireuseDelayMs bcheckAccuracy bcanCrit bcanBlock ?abnormalName iabnormalLevel");
             Fields(row.GetProperty("requirements"),"sweaponType sarmorType iarmorPieces bshield");
             var area = row.GetProperty("area");

@@ -13,6 +13,79 @@ public class SkillDatabase : ScriptableObject
     private List<SkillClientData> skills =
         new();
 
+    [Serializable] public sealed class IconBinding { public string key; public Sprite sprite; }
+    [Serializable] public sealed class Motion
+    {
+        public string key, state;
+        [Tooltip("Optional race/N/gender/N appearance key")] public string body;
+        [Tooltip("Optional metadata weaponType")] public string weapon;
+    }
+    public enum Stage { Cast, Release, Impact, Persistent }
+    [Serializable] public sealed class Visual
+    {
+        public string key;
+        public Stage stage;
+        public GameObject prefab;
+        [Range(.1f,15)] public float seconds=2;
+    }
+    [SerializeField] internal List<IconBinding> icons=new();
+    [SerializeField] internal List<Motion> animations=new();
+    [SerializeField] internal List<Visual> visuals=new();
+
+    static SkillDatabase current;
+    internal static SkillDatabase Current
+    {
+        get
+        {
+            if(!current) current=FindAnyObjectByType<SkillsWindowUI>(FindObjectsInactive.Include)?.Database;
+            return current;
+        }
+    }
+
+    Dictionary<string,Sprite> index;
+    internal void OnValidate()=>index=null;
+    internal Sprite ArtFor(string key)
+    {
+        if(string.IsNullOrEmpty(key)) return null;
+        if(index==null)
+        {
+            index=new(StringComparer.Ordinal);
+            foreach(var entry in icons)
+                if(entry!=null && !string.IsNullOrEmpty(entry.key) && !index.TryAdd(entry.key,entry.sprite))
+                    index[entry.key]=null;
+        }
+        return index.TryGetValue(key,out var sprite)?sprite:null;
+    }
+
+    internal string StateFor(string key,string body,string weapon)
+    {
+        if(string.IsNullOrEmpty(key)) return null;
+        int best=-1;
+        string state=null;
+        foreach(var m in animations)
+        {
+            if(m==null || m.key!=key || !string.IsNullOrEmpty(m.body) && body!=m.body ||
+                !string.IsNullOrEmpty(m.weapon) && weapon!=m.weapon) continue;
+            int score=(string.IsNullOrEmpty(m.body)?0:2)+(string.IsNullOrEmpty(m.weapon)?0:1);
+            if(score>best) { best=score; state=m.state; }
+            else if(score==best) state=null;
+        }
+        return state;
+    }
+
+    internal Visual EffectFor(string key,Stage stage)
+    {
+        if(string.IsNullOrEmpty(key)) return null;
+        Visual found=null;
+        foreach(var v in visuals)
+            if(v!=null && v.key==key && v.stage==stage)
+            {
+                if(found!=null) return null;
+                found=v;
+            }
+        return found;
+    }
+
     public IReadOnlyList<SkillClientData> Skills =>
         skills;
 
@@ -28,17 +101,7 @@ public class SkillDatabase : ScriptableObject
         var catalog=EquipmentDetails.Catalog;
         if(catalog!=null && catalog.Skills.TryGetValue(skillId,out var row))
         {
-            Sprite sprite=skill?.Art;
-            string key=row.Text("iconKey");
-            if(!sprite && !string.IsNullOrWhiteSpace(key))
-                sprite=skills.Find(s=>s!=null && !s.Archived && s.Art &&
-                    catalog.Skills.TryGetValue(s.SkillId,out var other) && other.Text("iconKey")==key)?.Art;
-            if(!sprite)
-            {
-                int root=row.GetProperty("rootId").GetInt32();
-                sprite=skills.Find(s=>s!=null && !s.Archived && s.SkillId==root)?.Art;
-            }
-            skill=SkillClientData.FromMetadata(row,sprite);
+            skill=SkillClientData.FromMetadata(row,ArtFor(row.Text("iconKey")));
         }
         else if(TrainingSession.Current!=null && (catalog!=null || skill==null))
             skill=SkillClientData.Unresolved(skillId);
@@ -72,7 +135,7 @@ public class SkillClientData
     public int SkillId =>
         skillId;
 
-    public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? "Skill #" + skillId : displayName;
+    public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? "Unknown skill" : displayName;
 
     private JsonElement metadata;
     internal Sprite Art => icon;

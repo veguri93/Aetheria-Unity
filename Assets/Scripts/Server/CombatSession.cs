@@ -93,7 +93,7 @@ internal sealed class CombatSession
     internal ActionEvent Cast(string kind,int id)=>casts.TryGetValue((kind,id),out var a)?a:null;
     internal CombatSession(int owner) {Owner=owner;local=("P",owner);}
     static BuffBarUI Bar=>UnityEngine.Object.FindAnyObjectByType<BuffBarUI>(FindObjectsInactive.Include);
-    static Component Resolve(Key key)=>key.Item1=="U"?OwnedRegistry.Current?.Find(key.Item2):
+    internal static Component Resolve(Key key)=>key.Item1=="U"?OwnedRegistry.Current?.Find(key.Item2):
         MonsterFeedbackPacketHandler.Resolve(key.Item1,key.Item2) as Component;
     bool Participant(Actor actor)=>actor.Local(Owner) || actor.Kind=="U" && actor.Owner==Owner;
     bool PrivateUnit(Key key)=>key.Item1=="U" && OwnedRegistry.Current?.Find(key.Item2)?.Owner==Owner;
@@ -292,6 +292,7 @@ internal sealed class CombatSession
         }
         foreach(var key in expired)
             if(casts.Remove(key,out var cast)) Cues.End(cast);
+        Cues.Visuals.Tick(now);
         Cues.UpdatePreview();
     }
     bool Outside(Key key)

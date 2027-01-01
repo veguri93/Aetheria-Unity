@@ -87,7 +87,7 @@ internal static class MonsterFeedbackPacketHandler
         if (!ChatManager.Instance) return;
         string from = Label(source);
         string to = Label(target);
-        string action = skill == 0 ? string.Empty : $" (skill #{skill})";
+        string action = skill == 0 ? string.Empty : $" ({SkillPresentation.Name(skill)})";
         string result = hit ? (critical ? "Critical hit" : "Hit") : "Miss";
         if (blocked) result += " · Shield block";
         if (hit) result += cp > 0 ? $" · {hp} HP / {cp} CP" : $" · {hp} HP";

@@ -158,7 +158,7 @@ public class SkillEntryUI :
             icon.gameObject.SetActive(
                 true);
 
-            RegistryDisplay.Bind(icon, skillData.Icon, skillId);
+            RegistryDisplay.Bind(icon, skillData.Icon, 0);
         }
 
         if (cooldownOverlay != null)

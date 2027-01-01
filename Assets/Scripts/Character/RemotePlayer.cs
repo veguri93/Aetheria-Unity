@@ -126,6 +126,7 @@ public class RemotePlayer : MonoBehaviour, ITargetable
     {
         if (_revision.HasValue && pose.Revision <= _revision.Value) return;
         _revision = pose.Revision;
+        CombatSession.Current?.Cues.Visuals.Forget(("P",pose.SessionId));
         Snap(new Vector3(pose.X, pose.Y, pose.Z), pose.Yaw);
     }
 

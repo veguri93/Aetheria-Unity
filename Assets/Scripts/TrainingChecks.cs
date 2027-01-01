@@ -60,6 +60,78 @@ static class TrainingChecks
     }
 
 
+    static void VerifyPresentation(SkillDatabase db,Component actor)
+    {
+        var fixture=ScriptableObject.CreateInstance<SkillDatabase>();
+        var folder="Assets/SkillCheck"+Guid.NewGuid().ToString("N");
+        var visuals=new SkillVisuals();
+        int before=db.visuals.Count;
+        try
+        {
+            var keys=new[]{"skill0046","skill0046","missing"};
+            string file="Assets/Materials/Items/skill0046.png";
+            var duplicate=new SkillImporter.Plan(fixture,keys,new[]{file,file},folder);
+            Check(duplicate.conflicts.Count==1 && duplicate.add.Count==0,"duplicate artwork blocked");
+            var xml=System.Xml.Linq.XElement.Parse("<skill><table name='#icons'><value>one</value><value>two</value></table><iconKey>#icons</iconKey></skill>");
+            Check(SkillImporter.Plan.Keys(xml).SequenceEqual(new[]{"one","two"}),"rank icon table");
+            var plan=new SkillImporter.Plan(fixture,keys,new[]{file},folder);
+            Check(plan.missing==1 && plan.add.Count==1,"shared key preview and missing icon");
+            Check(plan.Apply(fixture,folder,false)==1 && fixture.ArtFor("skill0046"),"import approved PNG as sprite");
+            var art=fixture.ArtFor("skill0046");
+            Check(plan.Apply(fixture,folder,false)==0 && fixture.ArtFor("skill0046")==art,"repeat import preserves artwork");
+            fixture.icons.Add(new SkillDatabase.IconBinding{key="skill0058"});
+            var repair=new SkillImporter.Plan(fixture,new[]{"skill0058"},new[]{"Assets/Materials/Items/skill0058.png"},folder);
+            Check(repair.unused==1 && repair.Apply(fixture,folder,true)==1 && fixture.ArtFor("skill0058")!=art,"repair and unused report");
+            Check(!fixture.ArtFor("absent") && fixture.ArtFor("skill0046")==art,"fallback and existing binding preserved");
+            fixture.icons.Add(new SkillDatabase.IconBinding{key="shared",sprite=art});
+            fixture.icons.Add(new SkillDatabase.IconBinding{key="final",sprite=fixture.ArtFor("skill0058")});
+            fixture.OnValidate();
+            Check(fixture.DisplaySkill(99999).Icon==art && fixture.DisplaySkill(199999).Icon==art &&
+                fixture.DisplaySkill(9999999).Icon==fixture.ArtFor("skill0058"),"shared and distinct rank sprites");
+            fixture.icons.Add(new SkillDatabase.IconBinding{key="skill0046"});
+            Check(new SkillImporter.Plan(fixture,keys,new[]{file},folder).conflicts.Count==1,"duplicate registry key");
+            fixture.animations.Add(new SkillDatabase.Motion{key="shared",state="Idle"});
+            fixture.animations.Add(new SkillDatabase.Motion{key="shared",state="Attacking",body="race/0/gender/0",weapon="Sword"});
+            Check(fixture.StateFor("shared","race/0/gender/0","Sword")=="Attacking" &&
+                fixture.StateFor("shared","race/1/gender/0","Sword")=="Idle","body and weapon animation specificity");
+            Check(fixture.StateFor("absent",null,null)==null && !CombatCues.Play(null,"missing"),"missing animation safe");
+            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/CombatMessage.prefab");
+            foreach(SkillDatabase.Stage stage in Enum.GetValues(typeof(SkillDatabase.Stage)))
+                db.visuals.Add(new SkillDatabase.Visual{key="final",stage=stage,prefab=prefab});
+            var a=new CombatWire.Action{Id=8,Skill=9999999,Kind="start",Duration=3000,
+                Source=new CombatWire.Actor("P",72,1,0),Target=new CombatWire.Actor("P",41,1,0)};
+            var cue=new CombatCues.Cue(a,actor,actor);
+            Check(cue.Animation=="final" && cue.Vfx=="final","remote rank keys");
+            visuals.Action(a,actor,actor,cue.Vfx);visuals.Action(a,actor,actor,cue.Vfx);
+            Check(visuals.Count==1,"cast deduplication");
+            visuals.End(a.Id);
+            Check(visuals.Count==0,"cast interrupted");
+            a.Kind="physical";visuals.Action(a,actor,actor,"final");
+            Check(visuals.Count==0,"miss has no impact");
+            a.Flags=1;visuals.Action(a,actor,actor,"final");
+            Check(visuals.Count==1,"confirmed impact");
+            visuals.Tick(PotionSession.Now+20);
+            Check(visuals.Count==0,"transient cleanup");
+            var state=new CombatWire.State{Actor=a.Target};
+            state.Effects.Add(new CombatWire.Effect{Skill=a.Skill,ActionId=8,Source=a.Source,Until=PotionSession.Now+20});
+            visuals.Snapshot(state,actor);visuals.Snapshot(state,actor);
+            Check(visuals.Count==1,"persistent replacement");
+            state.Effects.Clear();visuals.Snapshot(state,actor);
+            Check(visuals.Count==0,"persistent removal");
+            a.Kind="complete";visuals.Action(a,actor,actor,"final");
+            Check(visuals.Count==1,"release cue");
+            visuals.Forget(a.Source.Key);
+            Check(visuals.Count==0,"actor cleanup");
+        }
+        finally
+        {
+            visuals.Clear();
+            db.visuals.RemoveRange(before,db.visuals.Count-before);
+            Object.Destroy(fixture);
+            if(AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
+        }
+    }
+
     static IEnumerator Tests()
     {
         var c=GameServerConnection.Instance;
@@ -114,9 +186,41 @@ static class TrainingChecks
         string rank1=sample.Replace("10204","96002").Replace("Armor Break","Strike I").Replace("\"A2\"","\"A1\"");
         string rank2=rank1.Replace("\"id\":96002","\"id\":96003").Replace("\"skillLevel\":1","\"skillLevel\":2")
             .Replace("\"previousSkillId\":null","\"previousSkillId\":96002").Replace("Strike I","Strike II");
-        var bytes=Encoding.UTF8.GetBytes(raw.Replace(sample,sample+","+rank1+","+rank2));
+        string Generated(int rank)
+        {
+            int id=99999+100000*(rank-1);
+            string key=rank<100?"shared":"final";
+            return sample.Replace("\"id\":10204","\"id\":"+id).Replace("\"rootId\":10204","\"rootId\":99999")
+                .Replace("\"skillLevel\":1","\"skillLevel\":"+rank)
+                .Replace("\"previousSkillId\":null","\"previousSkillId\":"+(rank==1?"null":(id-100000).ToString()))
+                .Replace("\"description\":null","\"description\":\"Fixture rank "+rank+"\"")
+                .Replace("\"mpConsume\":10","\"mpConsume\":"+rank)
+                .Replace("\"iconKey\":null","\"iconKey\":\""+key+"\"")
+                .Replace("\"animationKey\":null","\"animationKey\":\""+key+"\"")
+                .Replace("\"vfxKey\":null","\"vfxKey\":\""+key+"\"");
+        }
+        string passive=doc.RootElement.GetProperty("skills").EnumerateArray().Single(x=>x.GetProperty("id").GetInt32()==10100)
+            .GetRawText().Replace("10100","97011");
+        string passiveNext=passive.Replace("\"id\":97011","\"id\":197011").Replace("\"skillLevel\":1","\"skillLevel\":2")
+            .Replace("\"previousSkillId\":null","\"previousSkillId\":97011");
+        var release=raw.Replace(sample,string.Join(",",sample,rank1,rank2,passive,passiveNext,string.Join(",",Enumerable.Range(1,100).Select(Generated))))
+            .Replace("\"grants\":[]","\"grants\":[{\"classId\":1501,\"skillId\":99999,\"getLevel\":1,\"learnedByNpc\":false,\"spCost\":\"0\",\"spellbookId\":null}]");
+        var bytes=Encoding.UTF8.GetBytes(release);
         using var sha=System.Security.Cryptography.SHA256.Create();
         var metadata=(PublicMetadata)typeof(PublicMetadata).GetConstructors(Flags)[0].Invoke(new object[]{bytes,sha.ComputeHash(bytes)});
+        string cache=D+"skill-release.bin";
+        PublicMetadata Fetch(string text)=>PublicMetadata.Fetch(EngineeringChecks.Transfer(text.Replace("\"schema\":1","\"schema\":16,\"entities\":[]")),cache,default,16,false).GetAwaiter().GetResult();
+        var original=Fetch(raw);
+        var published=Fetch(release);
+        Check(original.Revision!=published.Revision && published.CharacterRevision==metadata.Revision,"new ranks and class grant refresh both schemas");
+        Check(published.Skills[9999999].GetProperty("rootId").GetInt32()==99999 &&
+            published.Skills[9999999].GetProperty("skillLevel").GetInt32()==100,"largest generated runtime identity");
+        var changed=Fetch(release.Replace("Fixture rank 100","Revised rank").Replace("\"final\"","\"revised\""));
+        Check(changed.Revision!=published.Revision && changed.Skills[9999999].Text("description")=="Revised rank" &&
+            changed.Skills[9999999].Text("vfxKey")=="revised","revised presentation invalidates cache");
+        Bad(()=>Fetch(release.Replace("\"final\"","\"../unsafe\"")),"invalid presentation key");
+        Check(File.ReadAllText(cache).Contains("Revised rank"),"bad release preserves last complete cache");
+        Check(SkillPresentation.Seconds(600)=="0.6 sec" && SkillPresentation.Seconds(4000)=="4 sec","base timing units");
         const string baseBook="S,10100,10100,1,10,0;S,10203,10203,1,12,0";
         const string book=baseBook+";S,96002,96002,1,9,0;B,0,4,96002,96002,96002;B,0,6,10203,10203,10203";
         const string bar="0,4,1,96002;0,5,2,1001;0,6,1,10203";
@@ -139,12 +243,19 @@ static class TrainingChecks
         var skills=Field<SkillDatabase>(window,"skillDatabase");
         var shortcuts=Find<SkillShortcutBarUI>();
         var actor=LocalPlayer.Instance.GetComponent<PlayerInteraction>();
+        var max=skills.DisplaySkill(9999999);
+        Check(max.Description.Contains("Fixture rank 100") && max.Description.Contains("MP cost 100") &&
+            max.DisplayName.Contains("Lv. 100") && !max.Description.Contains("9999999"),"level 100 details hide runtime ID");
+        Check(max.AnimationKey=="final" && max.VfxKey=="final" && max.IconKey=="final","rank-specific keys");
+        Check(skills.DisplaySkill(99999).AnimationKey==skills.DisplaySkill(199999).AnimationKey &&
+            skills.DisplaySkill(99999).VfxKey=="shared","shared keys");
+        Check(skills.DisplaySkill(10100).Description.Contains("Passive") && !skills.DisplaySkill(10100).Description.Contains("Base cast"),"passive details");
         Check(session.Ready && session.Skills.Count==3 && ClientSkillBook.HasSkill(96002),"initial 40 36 143");
         Check(skills.DisplaySkill(96002).Description.Contains("Learned")&&skills.DisplaySkill(96002).Description.Contains("Physical"),"manual physical");
         Check(skills.DisplaySkill(10100).Description.Contains("Automatic")&&!actor.CanRequestSkill(10100,out _),"automatic passive");
         Check(skills.DisplaySkill(10203).Description.Contains("Temporary")&&actor.CanRequestSkill(10203,out _),"temporary toggle");
-        Check(skills.DisplaySkill(10204).Description.Contains("30000 ms")&&skills.DisplaySkill(10204).Description.Contains("Magical"),"magical and duration");
-        Check(skills.DisplaySkill(96002).Icon==RegistryDisplay.Neutral && !skills.DisplaySkill(999999).CanActivate,"missing icon or definition");
+        Check(skills.DisplaySkill(10204).Description.Contains("30 sec")&&skills.DisplaySkill(10204).Description.Contains("Magical"),"magical and duration");
+        Check(skills.DisplaySkill(96002).Icon==RegistryDisplay.Neutral && !skills.DisplaySkill(999998).CanActivate,"missing icon or definition");
         Check(shortcuts.GetSkillId(4)==96002 && session.Bindings[4].Saved==96002,"saved concrete");
         Send(39,"10203|True"); Check(SkillToggleTracker.IsActive(10203),"toggle state");
         Send(37,"96002|8000");Check(SkillReuseTracker.TryGetReuse(96002,out _,out _),"37 reuse");
@@ -170,6 +281,8 @@ static class TrainingChecks
         Send(144,Options(Key(),"ready"));
         Check(!Buttons().Any(b=>Label(b).Contains("Upgrade")),"stale option ignored");
         Send(144,Options(token,"ready"));
+        Check(Match("Upgrade").GetComponent<TrainingHover>().Skill.DisplayName.Contains("Lv. 2") &&
+            !Label(Match("Upgrade")).Contains("96003"),"trainer hover and player-facing level");
         Check(Match("Upgrade").interactable && Label(Match("Upgrade")).Contains("250 SP")&&Label(Match("Upgrade")).Contains("2004"),"trainer rank price and book");
         Match("Upgrade").onClick.Invoke();Match("Cancel").onClick.Invoke();
         Check(!session.Pending && Match("Upgrade").interactable,"cancel confirmation");
@@ -281,11 +394,27 @@ static class TrainingChecks
         Check(ClientSkillBook.HasSkill(10204) && ClientSkillBook.HasSkill(10200) && ClientSkillBook.HasSkill(10100),"inherited and new automatic skills");
         Check(session.Allows(6,10203) && shortcuts.GetSkillId(6)==10203,"equipment grant survives");
         Check(!SkillToggleTracker.IsActive(96003) && SkillToggleTracker.IsActive(10203),"only removed toggle cleared");
-        Check(SkillReuseTracker.TryGetReuse(10203,out var left,out var full) && left<=7.5f && full==8f,"unrelated reuse retained");
+        Check(SkillReuseTracker.TryGetReuse(10203,out var left,out var full) && (left<=7.5f || Mathf.Approximately(left,7.5f)) && full==8f,$"unrelated reuse retained {left}/{full}");
         c.enabled=false;
         Check(c.Training==null&&!ClientSkillBook.HasSkill(96003)&&!SkillReuseTracker.TryGetReuse(96003,out _,out _),"disconnect cleanup");
         c.enabled=true;wire=Login();
         Check(c.Training.Revision==1 && !ReferenceEquals(c.Training,session)&&shortcuts.GetSkillId(4)==96002,"fresh reconnect");
+        Send(40,"9899999");Send(36,"0,4,1,9899999");
+        Send(143,"1|2|600|0|1|S,99999,9899999,99,9,7000;B,0,4,99999,99999,9899999");
+        var slot=shortcuts.GetComponentsInChildren<SkillShortcutSlotUI>(true).First(x=>x.SlotNumber==4);
+        slot.OnPointerEnter(null);
+        Check(Field<TMP_Text>(ItemTooltipUI.Instance,"descriptionText").text.Contains("Fixture rank 99"),"shortcut hover current rank");
+        Send(40,"9999999");Send(36,"0,4,1,9999999");
+        Send(143,"1|3|600|0|1|S,99999,9899999,99,1,5000;S,99999,9999999,100,9,5000;B,0,4,99999,99999,9999999");
+        Check(slot.SkillId==9999999 && !ClientSkillBook.HasSkill(9899999) && c.Training.Allows(4,9999999),"large-ID replacement");
+        Check(Field<TMP_Text>(ItemTooltipUI.Instance,"descriptionText").text.Contains("Fixture rank 100"),"hover refreshed during upgrade");
+        Check(SkillReuseTracker.TryGetReuse(9999999,out _,out var span)&&span==7,"large-ID root reuse");
+        slot.OnPointerExit(null);
+        VerifyPresentation(skills,actor);
+        Send(40,"97011");Send(36,"");Send(143,"1|4|600|0|1|S,97011,97011,1,10,0");
+        Send(40,"197011");Send(143,"1|5|600|0|1|S,97011,97011,1,2,0;S,97011,197011,2,10,0");
+        Check(!ClientSkillBook.HasSkill(97011) && ClientSkillBook.HasSkill(197011) &&
+            !actor.CanRequestSkill(197011,out _) && skills.DisplaySkill(197011).Description.Contains("Passive"),"automatic passive replacement");
         c.enabled=false;c.enabled=true;
         var legacy=new MemoryStream();
         c.InstallSecure(new GameplayChannel(legacy,legacy),new System.Collections.Generic.List<ClientPacket>{

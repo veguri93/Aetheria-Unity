@@ -96,7 +96,7 @@ public class RespawnWindow : MonoBehaviour
         if (left <= 0) { CloseOffer(); return; }
         if (left == seconds) return;
         seconds = left;
-        countdown.text = $"Skill #{offerSkill}    ·    {left}s remaining";
+        countdown.text = $"{SkillPresentation.Name(offerSkill)}    ·    {left}s remaining";
     }
 
     private void Answer(GameplayChannel channel, string value, bool yes)

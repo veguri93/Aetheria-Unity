@@ -132,7 +132,7 @@ static class CombatChecks
         for(int i=0;i<3;i++)Event("P|41|M|901|0|1|0|0|4|0");
         Check(Count()==before+3,"identical repeated attacks");
         for(int i=0;i<3;i++){Send(12,$"901|20000|2|{84-i*2}|100");Event("P|72|M|901|10205|1|0|0|2|0");}
-        Check(Count()==before+6&&Last().Contains("#10205")&&mob.CurrentHp==80,"periodic 12 before 127 with repeated amounts");
+        Check(Count()==before+6&&Last().Contains("Unknown skill")&&!Last().Contains("10205")&&mob.CurrentHp==80,"periodic 12 before 127 with repeated amounts");
         for(int i=0;i<3;i++){Event("P|41|P|72|96001|1|0|0|4|0");Send(25,"3|4|Luna");}
         Check(Count()==before+9,"multi-hit PvP preserves all events");
         Send(25,"61|Other system text");

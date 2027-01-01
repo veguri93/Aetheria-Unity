@@ -144,7 +144,7 @@ static class EffectsChecks
         End(0);
         var n=log.childCount;
         Event("resist|99001|2|901");Check(Last().Contains("resisted")&&Last().Contains("#901"),"resistance");
-        Event("interrupt|96001");Check(Last().Contains("interrupted")&&Last().Contains("96001"),"interruption");
+        Event("interrupt|96001");Check(Last().Contains("interrupted")&&!Last().Contains("96001"),"interruption");
         Event("strip|99009|41|0");Check(Last().Contains("removed 0"),"strip zero");
         Event("strip|99009|41|2");Check(Last().Contains("removed 2")&&log.childCount==n+4,"shared dispel and cleanse feedback");
         Event("add|99001|8|Slow|500|1|41");Event("add|99001|0|Slow|500|0|41");Event("add|99001|0|Unknown|500|1|41");

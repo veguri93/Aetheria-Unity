@@ -5,7 +5,6 @@ using System.Linq;
 using System.Collections;
 using System.Reflection;
 using System.Text;
-using System.Xml.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -46,8 +45,6 @@ static class VisibilityChecks
         }
         EditorApplication.ExitPlaymode();
     }
-    static int[] Ids(string dir,string tag)=>Directory.GetFiles(@"C:\GameServer\GameServer\GameServer\Game\Data\"+dir,"*.xml")
-        .SelectMany(file=>XDocument.Load(file).Root.Elements(tag)).Select(x=>(int)x.Attribute("id")).ToArray();
     static IEnumerator Tests()
     {
         var c=GameServerConnection.Instance;
@@ -79,7 +76,8 @@ static class VisibilityChecks
                 .Where(a=>a && (a.Definition.ItemId<3000 || a.Definition.ItemId>=3240 && a.Definition.ItemId<=3242)));
         var missing=baseline.RootElement.GetProperty("items").EnumerateArray().Select(r=>r.GetProperty("id").GetInt32())
             .Where(id=>!legacy.TryGet(id,out _)).ToArray();
-        var unknown=Ids("Skills","skill").Where(id=>!skills.TryGetSkill(id,out _)).ToArray();
+        // Source XML may include unpublished drafts. Use the same isolated public snapshot as the item checks.
+        var unknown=baseline.RootElement.GetProperty("skills").EnumerateArray().Select(row=>row.GetProperty("id").GetInt32()).Where(id=>!skills.TryGetSkill(id,out _)).ToArray();
         Check(missing.Length==241&&missing.All(id=>legacy.DisplayItem(id).ItemId==id&&legacy.DisplayItem(id).Icon==RegistryDisplay.Neutral),"all 241 unmapped item IDs");
         Check(unknown.Length==24&&unknown.All(id=>skills.DisplaySkill(id).IsUnresolved&&!skills.DisplaySkill(id).CanActivate&&skills.DisplaySkill(id).Icon),"all 24 unmapped skill IDs");
         Check(items.DisplayItem(1001).ItemName=="Iron Sword"&&items.DisplayItem(1001).Icon!=RegistryDisplay.Neutral,"known item metadata");
@@ -123,7 +121,7 @@ static class VisibilityChecks
         Check(Entries().Length==3&&Entries().Single(x=>x.SkillId==10200).ShortcutIcon==RegistryDisplay.Neutral,"learned IDs visible without duplicates");
         var codex=window.GetComponent<SkillCodexPresentation>();
         codex.Select(skills.DisplaySkill(10200));
-        Check(Field<TMP_Text>(codex,"skillName").text.Contains("10200")&&Field<TMP_Text>(codex,"metadata").text.Contains("UNAVAILABLE"),"no fabricated target");
+        Check(Field<TMP_Text>(codex,"skillName").text.Contains("Unknown skill")&&Field<TMP_Text>(codex,"metadata").text.Contains("UNAVAILABLE"),"no fabricated target");
         var actor=LocalPlayer.Instance.GetComponent<PlayerInteraction>();
         Check(actor.CanRequestSkill(10204,out _)&&!actor.CanRequestSkill(10200,out _),"activation metadata required");
         long before=io.Length;

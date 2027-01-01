@@ -5,6 +5,7 @@ using UnityEngine.UI;
 
 public class SkillShortcutSlotUI :
     MonoBehaviour,
+    IPointerEnterHandler, IPointerExitHandler,
     IPointerClickHandler,
     IDropHandler,
     IBeginDragHandler,
@@ -70,7 +71,23 @@ public class SkillShortcutSlotUI :
         ClientInventory.Changed+=RefreshItemPolicy;
         RefreshItemPolicy();
     }
-    private void OnDisable()=>ClientInventory.Changed-=RefreshItemPolicy;
+    bool hovering;
+    public void OnPointerEnter(PointerEventData e) { hovering=true; RefreshHover(); }
+    public void OnPointerExit(PointerEventData e)
+    {
+        hovering=false;
+        ItemTooltipUI.Instance?.HideFrom((RectTransform)transform);
+    }
+    void RefreshHover()
+    {
+        if(hovering && shortcutType==ShortcutType.Skill && referenceId>0)
+            ItemTooltipUI.Instance?.ShowSkill(SkillDatabase.Current.DisplaySkill(referenceId),(RectTransform)transform);
+    }
+    private void OnDisable()
+    {
+        ClientInventory.Changed-=RefreshItemPolicy;
+        OnPointerExit(null);
+    }
     private void RefreshItemPolicy()
     {
         if(shortcutType!=ShortcutType.Item)return;
@@ -229,6 +246,7 @@ public class SkillShortcutSlotUI :
 
         referenceId =
             id;
+        RefreshHover();
         WarehouseItemHover.Attach(gameObject,type==ShortcutType.Item ? id : 0);
 
         unavailable = type==ShortcutType.Item && !ItemPolicy.Actionable(id) || type==ShortcutType.Skill && TrainingSession.Current is TrainingSession session &&
@@ -272,6 +290,7 @@ public class SkillShortcutSlotUI :
 
     public void ClearShortcut()
     {
+        ItemTooltipUI.Instance?.HideFrom((RectTransform)transform);
         WarehouseItemHover.Attach(gameObject,0);
         unavailable=false;
         if(keyText) keyText.text=slotNumber<=12 ? $"F{slotNumber}" : "";
@@ -540,7 +559,7 @@ public class SkillShortcutSlotUI :
         if (icon == null)
             return;
 
-        RegistryDisplay.Bind(icon, sprite, referenceId, shortcutType == ShortcutType.Skill ? "S" : "I");
+        RegistryDisplay.Bind(icon, sprite, shortcutType == ShortcutType.Skill ? 0 : referenceId, "I");
 
         icon.gameObject.SetActive(
             sprite != null);

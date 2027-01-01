@@ -27,9 +27,14 @@ internal sealed class CombatCues
     internal event Action<CombatWire.State> EffectsChanged;
     internal event Action<ActionEvent,float,bool> Casting;
     internal event Action<Key> Removed;
-    internal void StateChanged(CombatWire.State state)=>EffectsChanged?.Invoke(state);
-    internal void Forget(Key key)=>Removed?.Invoke(key);
-    static JsonElement Metadata(int skill)=>EquipmentDetails.Catalog is PublicMetadata catalog &&
+    internal readonly SkillVisuals Visuals=new();
+    internal void StateChanged(CombatWire.State state)
+    {
+        Visuals.Snapshot(state,CombatSession.Resolve(state.Actor.Key));
+        EffectsChanged?.Invoke(state);
+    }
+    internal void Forget(Key key) { Visuals.Forget(key); Removed?.Invoke(key); }
+    internal static JsonElement Metadata(int skill)=>EquipmentDetails.Catalog is PublicMetadata catalog &&
         catalog.Skills.TryGetValue(skill,out var row)?row:default;
 
     readonly Dictionary<long,Animator> windups=new();
@@ -43,6 +48,7 @@ internal sealed class CombatCues
     }
     internal void Resume(ActionEvent a,Component source)
     {
+        Visuals.Action(a,source,null,Metadata(a.Skill).Text("vfxKey"));
         // Seek a compatible clip without publishing a new start, sound or impact.
         var animator=source.GetComponentInChildren<Animator>();
         int hash=Animator.StringToHash("Base Layer.Casting");
@@ -56,6 +62,7 @@ internal sealed class CombatCues
     {
         var cue=new Cue(a,source,target);
         Published?.Invoke(cue);
+        Visuals.Action(a,source,target,cue.Vfx);
         if(a.Kind=="start" && source)
         {
             var animator=source.GetComponentInChildren<Animator>();
@@ -64,7 +71,10 @@ internal sealed class CombatCues
         if(a.Kind=="complete" && source)
         {
             var animator=source.GetComponentInChildren<Animator>();
-            if(!Play(animator,cue.Animation) && !Play(animator,"Skill") && Metadata(a.Skill).Text("operateType")=="A1")
+            var body=a.Source.Kind=="P"?cue.Appearance:null;
+            string weapon=body==null?null:EquipmentDetails.Item(body.Templates[5]).Text("weaponType");
+            var state=cue.Animation==null?null:SkillDatabase.Current?.StateFor(cue.Animation,body?.Key,weapon);
+            if(!Play(animator,state) && !Play(animator,"Skill") && Metadata(a.Skill).Text("operateType")=="A1")
                 Play(animator,"Attacking");
         }
         if(a.Kind=="interrupt" && source) Play(source.GetComponentInChildren<Animator>(),"Interrupted");
@@ -133,6 +143,7 @@ internal sealed class CombatCues
     }
     internal void End(ActionEvent a)
     {
+        Visuals.End(a.Id);
         if(shown==a.Id) shown=0;
         if(windups.Remove(a.Id,out var animator) && animator && animator.isActiveAndEnabled &&
             animator.runtimeAnimatorController && animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Casting"))
@@ -143,6 +154,7 @@ internal sealed class CombatCues
         shown=0;
         preview=null;
         windups.Clear();
+        Visuals.Clear();
         Published=null; EffectsChanged=null; Casting=null; Removed=null;
     }
 

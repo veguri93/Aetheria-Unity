@@ -9,6 +9,7 @@ static class PhaseNineRunner
 {
     const string Root = "Builds/Catalog/", Index = "CatalogRun";
     static readonly string[] Keys={"QuestInventoryChecks","EngineeringChecks","OwnedChecks","PresentationChecks","TrainingChecks","CatalogChecks","Aetheia.MovementReplay","MonsterSync","PotionSyncChecks","ProgressionChecks","VisibilityChecks","CombatChecks","EffectsChecks"};
+    static readonly string[] Skills={"VisibilityChecks","TrainingChecks","CatalogChecks","PresentationChecks","OwnedChecks","EngineeringChecks","ProgressionChecks","CombatChecks","EffectsChecks"};
     static readonly string[] Defence={"QuestInventoryChecks","TrainingChecks"};
     static readonly string[] Compatibility={"CatalogChecks","TrainingChecks"};
     static PhaseNineRunner() => EditorApplication.update+=Tick;
@@ -17,13 +18,14 @@ static class PhaseNineRunner
         // ExitPlaymode clears the transition flag before the previous scene has unloaded.
         if(EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isUpdating || EditorApplication.isCompiling) return;
         int i=SessionState.GetInt(Index,-1);
+        bool skills=File.Exists(Root+"skills");
         bool compatibility=File.Exists(Root+"compatibility");
         if(i<0)
         {
             if(!File.Exists(Root+"start"))return;
             File.Delete(Root+"start");
             if(SceneManager.GetActiveScene().isDirty) return; EditorSceneManager.OpenScene("Assets/_Recovery/0.unity");
-            if(!compatibility)
+            if(!compatibility && !skills)
             {
                 ItemImportChecks.Audit();
                 ItemImportChecks.Verify();
@@ -31,7 +33,7 @@ static class PhaseNineRunner
             }
             i=0;
         }
-        var suites=compatibility?Compatibility:File.Exists(Root+"defence")?Defence:Keys;
+        var suites=skills?Skills:compatibility?Compatibility:File.Exists(Root+"defence")?Defence:Keys;
         if(i==suites.Length || i>0 && File.Exists(Root+"only"))
         {
             SessionState.EraseInt(Index);

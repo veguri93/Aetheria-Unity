@@ -54,14 +54,14 @@ internal static class AdvancedEffects
                 Bar?.EndEffect(skill, removed);
                 break;
             case "resist" when f.Length == 5 && Read(f[3], out int resisted, 0, 7) && Read(f[4], out int target):
-                Notify($"Target #{target} resisted skill #{skill} (effect #{resisted}).");
+                Notify($"Target #{target} resisted {SkillPresentation.Name(skill)} (effect #{resisted}).");
                 break;
             case "interrupt" when f.Length == 3:
-                Notify($"Your cast of skill #{skill} was interrupted.");
+                Notify($"Your cast of {SkillPresentation.Name(skill)} was interrupted.");
                 break;
             case "strip" when f.Length == 5 && Read(f[3], out int affected) && Read(f[4], out int count, 0, 64):
                 // Neither the target namespace nor cleanse versus dispel is supplied.
-                Notify($"Skill #{skill} removed {count} {(count == 1 ? "effect" : "effects")} from target #{affected}.");
+                Notify($"{SkillPresentation.Name(skill)} removed {count} {(count == 1 ? "effect" : "effects")} from target #{affected}.");
                 break;
         }
     }

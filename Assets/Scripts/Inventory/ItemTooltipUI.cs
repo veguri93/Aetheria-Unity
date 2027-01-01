@@ -152,6 +152,12 @@ public class ItemTooltipUI : MonoBehaviour
         statsText.gameObject.SetActive(!string.IsNullOrWhiteSpace(statsText.text));
         descriptionText.text = lines.Count > 0 ? string.Join("\n", lines) : definition.Description ?? "";
         descriptionText.color = new Color(.93f,.88f,.77f);
+        ShowArtwork(definition.Icon);
+        ShowAt(itemRect);
+    }
+
+    private void ShowArtwork(Sprite sprite)
+    {
         if (!itemIcon)
         {
             itemIcon = new GameObject("Item artwork", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -159,9 +165,8 @@ public class ItemTooltipUI : MonoBehaviour
             itemIcon.raycastTarget = false;
             itemIcon.preserveAspect = true;
         }
-        itemIcon.sprite = definition.Icon;
+        itemIcon.sprite = sprite;
         itemIcon.gameObject.SetActive(true);
-        ShowAt(itemRect);
     }
 
     static void Place(RectTransform rect, float x, float y, float width, float height)
@@ -345,8 +350,7 @@ public class ItemTooltipUI : MonoBehaviour
         descriptionText.text =
             skill.Description;
 
-        if (itemIcon) itemIcon.gameObject.SetActive(false);
-
+        ShowArtwork(skill.Icon);
         ShowAt(skillRect);
     }
 

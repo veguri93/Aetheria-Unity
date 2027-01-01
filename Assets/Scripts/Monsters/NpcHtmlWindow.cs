@@ -140,7 +140,7 @@ public class NpcHtmlWindow : MonoBehaviour
         Render();
     }
 
-    void AddButton(string text,bool enabled,Action click)
+    void AddButton(string text,bool enabled,Action click,int skillId=0)
     {
         var button = Instantiate(_buttonTemplate, _buttonContainer);
         button.gameObject.SetActive(true);
@@ -148,6 +148,20 @@ public class NpcHtmlWindow : MonoBehaviour
         var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
         label.richText=false;
         label.text=text;
+        if(skillId>0)
+        {
+            var skill=SkillDatabase.Current.DisplaySkill(skillId);
+            label.margin=new Vector4(42,0,4,0);
+            var icon=new GameObject("Skill",typeof(RectTransform),typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
+            icon.transform.SetParent(button.transform,false);
+            icon.raycastTarget=false;
+            icon.sprite=skill.Icon;
+            icon.preserveAspect=true;
+            icon.rectTransform.anchorMin=icon.rectTransform.anchorMax=new Vector2(0,.5f);
+            icon.rectTransform.anchoredPosition=new Vector2(22,0);
+            icon.rectTransform.sizeDelta=new Vector2(32,32);
+            button.gameObject.AddComponent<TrainingHover>().Skill=skill;
+        }
         button.interactable=enabled;
         var layout=button.GetComponent<LayoutElement>();
         if (layout) layout.preferredHeight=Mathf.Max(48,
@@ -215,7 +229,7 @@ public class NpcHtmlWindow : MonoBehaviour
                 bool issued=_allowed.Contains(o.Action);
                 string label=SkillPresentation.OfferText(o);
                 if(o.Reason=="ready" && !issued) label+="\nNot issued on this page";
-                AddButton(label,issued && o.Reason=="ready",()=>Confirm(o.Action,token,label,o));
+                AddButton(label,issued && o.Reason=="ready",()=>Confirm(o.Action,token,label,o),o.Id);
             }
             if((_pageIndex+1)*PageSize<_offers.Count) AddButton("More skills",true,()=>{_pageIndex++;Render();});
         }
@@ -326,4 +340,12 @@ public class NpcHtmlWindow : MonoBehaviour
     }
     void OnDestroy() { if (_instance == this) _instance = null; }
     void OnDisable() { if (_token.Length > 0) Hide(); }
+}
+
+internal sealed class TrainingHover : MonoBehaviour, UnityEngine.EventSystems.IPointerEnterHandler, UnityEngine.EventSystems.IPointerExitHandler
+{
+    internal SkillClientData Skill;
+    public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData e)=>ItemTooltipUI.Instance?.ShowSkill(Skill,(RectTransform)transform);
+    public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e)=>ItemTooltipUI.Instance?.HideFrom((RectTransform)transform);
+    void OnDisable()=>OnPointerExit(null);
 }
