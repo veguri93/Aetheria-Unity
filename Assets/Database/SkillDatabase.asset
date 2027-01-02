@@ -28,6 +28,18 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: c52c72803b0ec9945aea85a12ab930ad, type: 3}
   - key: vitality
     sprite: {fileID: 21300000, guid: 54c6e0d21e2a9c7449034ed687181d4b, type: 3}
+  - key: ironcrush
+    sprite: {fileID: 21300000, guid: 90139fd7ac1f12047a8ca26a72a29e44, type: 3}
+  - key: veinstrike
+    sprite: {fileID: 21300000, guid: 1e4ae4d98074ed244927c4b92dcc7be9, type: 3}
+  - key: second_wind
+    sprite: {fileID: 21300000, guid: 3c8044708875eaf409616152b8ca4631, type: 3}
+  - key: shieldbreaker
+    sprite: {fileID: 21300000, guid: 2cfed2876c9406944b314331ccabe621, type: 3}
+  - key: binding_chains
+    sprite: {fileID: 21300000, guid: a232429d816d5c54a9eced1ccbd8813c, type: 3}
+  - key: binding_light
+    sprite: {fileID: 21300000, guid: 956984e538e269c4a83898059650f966, type: 3}
   animations: []
   visuals:
   - key: iron_ward
@@ -62,3 +74,31 @@ MonoBehaviour:
     stage: 2
     prefab: {fileID: 4702855406905994739, guid: e0e6487b8f2db1f4a8b4c503cb526755, type: 3}
     seconds: 0.38
+  - key: second_wind
+    stage: 0
+    prefab: {fileID: 5784196304729278369, guid: 3119a76b161e4bd44955f8505aa43ec5, type: 3}
+    seconds: 1
+  - key: second_wind
+    stage: 1
+    prefab: {fileID: 4391203001254392042, guid: ad495f98e01ca1744b8a64d82fb99b76, type: 3}
+    seconds: 1.5
+  - key: binding_chains
+    stage: 0
+    prefab: {fileID: 5031881299303824750, guid: 1f461371364ac3c4290c6e7410163838, type: 3}
+    seconds: 1
+  - key: binding_chains
+    stage: 3
+    prefab: {fileID: 9189627418564390143, guid: ab9fa53c9f1510a41ab128ccbec70453, type: 3}
+    seconds: 1
+  - key: binding_light
+    stage: 0
+    prefab: {fileID: 7368454853028554810, guid: 35bcb3a964996da469e92de1717faffc, type: 3}
+    seconds: 1
+  - key: binding_light
+    stage: 1
+    prefab: {fileID: 1325712325178215740, guid: f77061d1b0c33e84597c475557915db7, type: 3}
+    seconds: 0.62
+  - key: binding_light
+    stage: 3
+    prefab: {fileID: 6297568799475525483, guid: 81a84fa3ce2506b4e9e7e8b21d156fd6, type: 3}
+    seconds: 1

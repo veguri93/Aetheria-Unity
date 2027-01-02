@@ -33,6 +33,37 @@ public sealed class ProjectileSocket : MonoBehaviour
         var mount=Mount(actor,out float reach);
         return Tip(actor,direction,mount,reach);
     }
+    // Use the visible actor, never the launch aim or a predicted collision.
+    // Project the interaction shape onto the incoming axis in world units.
+    static Vector3 Surface(Transform anchor,Vector3 dir)
+    {
+        var center=anchor.position+Vector3.up*Height(anchor);
+        var axis=Vector3.ProjectOnPlane(dir,Vector3.up).normalized;
+        if(axis.sqrMagnitude<.5f) axis=dir.normalized;
+        float extent=.29f;
+        if(anchor.TryGetComponent<CapsuleCollider>(out var capsule) && capsule.direction==1)
+        {
+            center=anchor.TransformPoint(capsule.center);
+            var scale=anchor.lossyScale;
+            extent=capsule.radius*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.z));
+        }
+        else if(anchor.TryGetComponent<BoxCollider>(out var box))
+        {
+            center=anchor.TransformPoint(box.center);
+            Vector3 half=box.size*.5f;
+            extent=Mathf.Abs(Vector3.Dot(axis,anchor.TransformVector(Vector3.right))*half.x)
+                  +Mathf.Abs(Vector3.Dot(axis,anchor.TransformVector(Vector3.forward))*half.z);
+            // Generated interaction boxes can straddle the feet and include
+            // swept animation bounds. Use a torso point for those models.
+            float halfHeight=anchor.TransformVector(Vector3.up*half.y).magnitude;
+            if(center.y-anchor.position.y<halfHeight*.5f)
+            {
+                center.y=anchor.position.y+Mathf.Clamp(halfHeight*1.25f,.35f,3f);
+                extent=Mathf.Min(extent,halfHeight*.8f);
+            }
+        }
+        return center-axis*(extent+.09f);
+    }
     Transform owner, target, socket;
     float length;
     void LateUpdate()
@@ -54,7 +85,7 @@ public sealed class ProjectileSocket : MonoBehaviour
         enabled=false;
         var dir=other ? other.position-anchor.position : anchor.forward;
         if(impact) dir=-dir;
-        transform.SetPositionAndRotation(impact ? anchor.position+Vector3.up*Height(anchor)-dir.normalized*.29f :
+        transform.SetPositionAndRotation(impact ? Surface(anchor,dir) :
             Origin(anchor,dir),Facing(dir));
     }
 }

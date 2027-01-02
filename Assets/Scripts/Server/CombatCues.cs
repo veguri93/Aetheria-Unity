@@ -152,113 +152,22 @@ internal sealed class CombatCues
     internal void Clear()
     {
         shown=0;
-        preview=null;
         windups.Clear();
         Visuals.Clear();
         Published=null; EffectsChanged=null; Casting=null; Removed=null;
     }
 
-    // Flat, informational footprints only. Never enumerate actors inside them.
-    internal readonly struct Footprint
-    {
-        internal readonly string Shape;
-        internal readonly float Range,Radius,Angle;
-        internal Footprint(JsonElement row)
-        {
-            var area=row.GetProperty("area");
-            Shape=area.Text("shape")??(row.Text("targetType")=="Self"?"Self":"Single");
-            Range=row.GetProperty("castRange").GetSingle();
-            Radius=area.ValueKind==JsonValueKind.Object?area.GetProperty("radius").GetSingle():0;
-            Angle=area.ValueKind==JsonValueKind.Object?area.GetProperty("angle").GetSingle():0;
-        }
-        internal Vector3 Point(float t)
-        {
-            if(Shape=="Line")
-            {
-                var left=Vector3.left*Radius;
-                var end=Vector3.forward*Range;
-                return t<.25f ? left+end*(4*t) : t<.5f ? end+left*(3-8*t) :
-                    t<.75f ? -left+end*(3-4*t) : left*(8*t-7);
-            }
-            bool cone=Shape=="Cone";
-            return Quaternion.Euler(0,cone?(t-.5f)*Angle:t*360,0)*Vector3.forward*
-                (cone || Shape=="Single" ? Range:Radius);
-        }
-    }
-    SkillEntryUI preview;
-    Footprint shape;
-    internal void Preview(SkillEntryUI entry)
-    {
-        var row=Metadata(entry.SkillId);
-        if(row.ValueKind!=JsonValueKind.Object || entry.Skill==null || !entry.Skill.CanActivate) return;
-        preview=entry;
-        shape=new Footprint(row);
-    }
-    internal void HidePreview(SkillEntryUI entry) { if(preview==entry) preview=null; }
-    internal void UpdatePreview()
-    {
-        if(preview && (!preview.isActiveAndEnabled || !ClientSkillBook.HasSkill(preview.SkillId))) preview=null;
-    }
     internal void Draw()
     {
-        if(Event.current.type!=EventType.Repaint || (shown==0 && !preview)) return;
+        if(shown==0 || Event.current.type!=EventType.Repaint) return;
         var tint=GUI.color;
-        if(shown!=0)
-        {
-            var box=new Rect(Screen.width*.5f-155,Screen.height*.72f,310,26);
-            GUI.color=new Color(.09f,.075f,.065f,.93f);
-            GUI.DrawTexture(box,Texture2D.whiteTexture);
-            GUI.color=new Color(.55f,.37f,.13f);
-            GUI.DrawTexture(new Rect(box.x+2,box.y+2,306*fraction,22),Texture2D.whiteTexture);
-            GUI.color=Color.white;
-            GUI.Label(box,caption,new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,richText=false});
-        }
-        if(preview && LocalPlayer.Instance && Camera.main)
-        {
-            var camera=Camera.main;
-            var caster=LocalPlayer.Instance.transform;
-            Vector3 origin=caster.position;
-            var target=TargetManager.Instance?.CurrentTarget as Component;
-            GUI.color=new Color(1,.79f,.35f,.84f);
-            if(shape.Shape is "Single" or "TargetCircle")
-            {
-                if(target) Segment(camera,origin,target.transform.position);
-                if(target && shape.Shape=="TargetCircle") origin=target.transform.position;
-            }
-            if(shape.Shape=="Self" || shape.Shape=="TargetCircle")
-            {
-                // Center marker for self, cast range for target-centered areas.
-                float extent=shape.Shape=="Self"?.35f:shape.Range;
-                for(int i=0;i<48;i++)
-                    Segment(camera,caster.position+Quaternion.Euler(0,i*7.5f,0)*Vector3.forward*extent,
-                        caster.position+Quaternion.Euler(0,(i+1)*7.5f,0)*Vector3.forward*extent);
-            }
-            if(shape.Shape!="TargetCircle" || target)
-            {
-                Vector3 first=origin+caster.rotation*shape.Point(0);
-                Vector3 previous=first;
-                for(int i=1;i<=48;i++)
-                {
-                    var next=origin+caster.rotation*shape.Point(i/48f);
-                    Segment(camera,previous,next);
-                    previous=next;
-                }
-                if(shape.Shape=="Cone") {Segment(camera,origin,first);Segment(camera,origin,previous);}
-            }
-        }
+        var box=new Rect(Screen.width*.5f-155,Screen.height*.72f,310,26);
+        GUI.color=new Color(.09f,.075f,.065f,.93f);
+        GUI.DrawTexture(box,Texture2D.whiteTexture);
+        GUI.color=new Color(.55f,.37f,.13f);
+        GUI.DrawTexture(new Rect(box.x+2,box.y+2,306*fraction,22),Texture2D.whiteTexture);
+        GUI.color=Color.white;
+        GUI.Label(box,caption,new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,richText=false});
         GUI.color=tint;
-    }
-    static void Segment(Camera camera,Vector3 a,Vector3 b)
-    {
-        var p=camera.WorldToScreenPoint(a);
-        var q=camera.WorldToScreenPoint(b);
-        if(p.z<=camera.nearClipPlane || q.z<=camera.nearClipPlane) return;
-        var delta=new Vector2(q.x-p.x,p.y-q.y);
-        if(delta.sqrMagnitude<.01f) return;
-        var origin=new Vector2(p.x,Screen.height-p.y);
-        var matrix=GUI.matrix;
-        GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg,origin);
-        GUI.DrawTexture(new Rect(origin.x,origin.y,delta.magnitude,2),Texture2D.whiteTexture);
-        GUI.matrix=matrix;
     }
 }

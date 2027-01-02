@@ -214,6 +214,15 @@ public class CharacterEquipmentVisual : MonoBehaviour
         if (TryGetComponent<RemotePlayer>(out var remote)) remote.BindAnimator(humanAnimator);
     }
 
+    internal bool IsMountedVisual(Transform part)
+    {
+        foreach(var model in attached) if(model && part.IsChildOf(model.transform)) return true;
+        foreach(var model in secondary) if(model && part.IsChildOf(model.transform)) return true;
+        foreach(var weapon in _weapons)
+            if(weapon?.Model && part.IsChildOf(weapon.Model.transform)) return true;
+        return false;
+    }
+
     internal Transform WeaponGrip
     {
         get

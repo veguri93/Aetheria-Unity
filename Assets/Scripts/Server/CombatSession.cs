@@ -51,6 +51,8 @@ internal sealed class CombatSession
         var key=(kind==0?"P":"M",id);
         return life.TryGetValue(key,out value) && confirmed.Contains(key) && !dead.Contains(key) && !retired.Contains(key);
     }
+    internal bool AllowsSource(Key key,long generation)=>!dead.Contains(key) && !retired.Contains(key) &&
+        (!life.TryGetValue(key,out long known) || generation==known);
     bool Obsolete(Actor a)=>a.Kind=="U" && OwnedRegistry.Current?.Matches(a)!=true ||
         life.TryGetValue(a.Key,out var old) && (a.Life<old || a.Life==old && retired.Contains(a.Key));
 
@@ -104,7 +106,12 @@ internal sealed class CombatSession
 
     void Projectile(ProjectileFrame f)
     {
-        if (!f.Launch) { shots.End(f.Id); return; }
+        if (!f.Launch)
+        {
+            if(f.Reason==null) shots.Contact(f.Id,PotionSession.Now);
+            else shots.End(f.Id);
+            return;
+        }
         if (!Matches(f.Source) || !Matches(f.Target)) return;
         if (actions.TryGetValue(f.Id,out var a) &&
             (a.Skill!=f.Skill || a.Root!=f.Root || !a.Source.Equals(f.Source) ||
@@ -285,7 +292,9 @@ internal sealed class CombatSession
             if(a.Hit) shots.Hit(a.Id,PotionSession.Now);
             else shots.End(a.Id);
         }
-        Cues.Emit(a,gone?null:source,down?null:target,Owner);
+        // Monster health can arrive before its lethal strike. The matching corpse
+        // still supplies a contact point, but must never restart a hit reaction.
+        Cues.Emit(a,gone?null:source,down && !a.Lethal?null:target,Owner);
         if(a.Lethal && victim.Item1!="X" && victim!=local) Death(victim.Item1,victim.Item2);
     }
 
@@ -321,7 +330,6 @@ internal sealed class CombatSession
             if(casts.Remove(key,out var cast)) Cues.End(cast);
         shots.Tick(now);
         Cues.Visuals.Tick(now);
-        Cues.UpdatePreview();
     }
     bool Outside(Key key)
     {

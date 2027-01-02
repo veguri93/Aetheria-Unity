@@ -252,10 +252,16 @@ static class PresentationChecks
         State(0);
         foreach(string name in new[]{"Single","Self","SelfCircle","TargetCircle","Cone","Line","Party"})
         {
-            using var shape=System.Text.Json.JsonDocument.Parse("{\"castRange\":10,\"targetType\":\"Self\",\"area\":{\"shape\":\""+name+"\",\"radius\":3,\"angle\":90}}");
-            var footprint=new CombatCues.Footprint(shape.RootElement);
-            Check(footprint.Shape==name && (name=="Line"?footprint.Point(.25f)==new Vector3(-3,0,10):
-                Mathf.Approximately(footprint.Point(.5f).magnitude,name is "Single" or "Cone"?10:3)),"preview "+name);
+            string target=name switch {"Single" or "TargetCircle"=>"One","Self"=>"Self","Party"=>"Party",_=>"Area"};
+            var area=new {shape=name,targets="Enemies",radius=3,angle=90,maxTargets=5};
+            var fields=System.Text.Json.JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string,object>>(sample);
+            fields["area"]=area;
+            fields["targetType"]=target;
+            fields["castRange"]=10;
+            using var row=System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(fields));
+            var entry=SkillClientData.FromMetadata(row.RootElement,null);
+            Check(entry.CanActivate && entry.SelfAnchor==(target!="One") && entry.Description.Contains("Range 10") &&
+                  entry.Description.Contains(name+" - "), "skill targeting and tooltip "+name);
         }
         Send(148,Page(++rev,3,Row(1,"Root"),mobKey));
         Emit("physical",120,mobKey,9,"-91|0|0|0|0",1);

@@ -12,7 +12,7 @@ internal sealed class ProjectileViews
         internal ProjectileWake Wake;
         internal Vector3 Position, Offset, Previous;
         internal float Travel, Height;
-        internal double Last;
+        internal double Last, ContactUntil;
     }
     readonly List<Flight> live=new();
     readonly List<(ProjectileWake wake,double start)> fading=new();
@@ -103,7 +103,8 @@ internal sealed class ProjectileViews
             if(!x.View || !x.Source || !x.Target || !x.Source.gameObject.activeInHierarchy ||
                !x.Target.gameObject.activeInHierarchy || now-x.Frame.Received>=x.Frame.Lifetime*.001)
                 Remove(i);
-            else Move(x,now);
+            else if(x.ContactUntil==0) Move(x,now);
+            else if(now>=x.ContactUntil) Remove(i);
         }
     }
     void Remove(int i)
@@ -112,6 +113,18 @@ internal sealed class ProjectileViews
         live.RemoveAt(i);
         if(!view) return;
         SkillVisuals.Retire(view.gameObject);
+    }
+    // 158 contact stops travel immediately. Retain hidden wake samples briefly
+    // for a following 147. Neither contact nor timeout can create a burst.
+    internal void Contact(long id,double now)
+    {
+        foreach(var x in live)
+        {
+            if(x.Frame.Id!=id || x.ContactUntil!=0 || !x.View) continue;
+            x.ContactUntil=now+.5;
+            x.View.gameObject.SetActive(false);
+            return;
+        }
     }
     // A successful 147 strike may leave only the wake. Contact alone also covers misses.
     internal void Hit(long action,double now)

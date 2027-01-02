@@ -82,10 +82,10 @@ public class Monster : MonoBehaviour, ITargetable
 
     private void Update()
     {
-        UpdateServerMovement();
+        UpdateServerMovement(Time.deltaTime);
     }
 
-    private void UpdateServerMovement()
+    internal void UpdateServerMovement(float deltaTime)
     {
         if (!_hasServerMovementTarget)
             return;
@@ -97,13 +97,13 @@ public class Monster : MonoBehaviour, ITargetable
             1f -
             Mathf.Exp(
                 -_positionSmoothing *
-                Time.deltaTime);
+                deltaTime);
 
         float rotationT =
             1f -
             Mathf.Exp(
                 -_rotationSmoothing *
-                Time.deltaTime);
+                deltaTime);
 
 
         transform.SetPositionAndRotation(
